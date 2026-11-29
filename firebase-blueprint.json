@@ -1,0 +1,43 @@
+{
+  "entities": {
+    "UserProfile": {
+      "title": "UserProfile",
+      "description": "User profile with role, school affiliation, assignments, and avatar",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "description": "Unique user ID (matching Firebase Auth UID)" },
+        "name": { "type": "string", "description": "User full name" },
+        "email": { "type": "string", "description": "User email address" },
+        "role": { "type": "string", "description": "Role (SUPER_ADMIN, SCHOOL_DIRECTOR, TEACHER, etc.)" },
+        "schoolId": { "type": "string", "description": "Affiliated school ID" },
+        "phone": { "type": "string", "description": "Contact phone number" },
+        "avatar": { "type": "string", "description": "Profile picture URL or base64 data" },
+        "allocatedPositions": { "type": "array", "description": "List of appointed duties" },
+        "assignedSubjects": { "type": "array", "description": "List of teaching subjects and classes" },
+        "assignedFormClassId": { "type": "string", "description": "Form class ID if Form Master" },
+        "assignedFormClassName": { "type": "string", "description": "Form class display name" },
+        "qualification": { "type": "string", "description": "Educational credentials" },
+        "createdAt": { "type": "string", "description": "ISO creation date" }
+      },
+      "required": ["id", "name", "email", "role"]
+    },
+    "School": {
+      "title": "School",
+      "description": "Registered Nigerian educational institution",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "description": "Unique school ID" },
+        "name": { "type": "string", "description": "Official school name" },
+        "code": { "type": "string", "description": "School code" },
+        "directorId": { "type": "string", "description": "Director user ID" },
+        "directorName": { "type": "string", "description": "Director name" },
+        "directorEmail": { "type": "string", "description": "Director email" },
+        "state": { "type": "string", "description": "Nigerian state" },
+        "lga": { "type": "string", "description": "LGA" },
+        "status": { "type": "string", "description": "PENDING, APPROVED, etc." }
+      },
+      "required": ["id", "name", "directorEmail", "status"]
+    }
+  },
+  "firestoreRules": "rules_version = '2';\nservice cloud.firestore {\n  match /databases/{database}/documents {\n    match /users/{userId} {\n      allow read: if request.auth != null;\n      allow write: if request.auth != null && (request.auth.uid == userId || request.auth.token.role == 'SUPER_ADMIN');\n    }\n    match /schools/{schoolId} {\n      allow read: if true;\n      allow write: if request.auth != null;\n    }\n    match /{document=**} {\n      allow read, write: if request.auth != null;\n    }\n  }\n}\n"
+}

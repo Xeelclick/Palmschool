@@ -1,0 +1,6 @@
+{
+  "name": "School Flow - Nigerian Schools Management System",
+  "description": "Comprehensive School Flow portal for Nigerian Nursery, Primary, and Secondary schools. Features Super Admin approval workflows, School Director portal, staff & teacher role allocation, student registration with parent details, school fees tracking, Form Master daily roll call, 1st & 2nd C/A + Exam grading (20/20/60), PDF report sheets, and email dispatch.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

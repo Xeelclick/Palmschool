@@ -1,0 +1,169 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    // ---------- Helper functions ----------
+
+    function signedIn() {
+      return request.auth != null;
+    }
+
+    // Super Admin — reads the role from the user's Firestore profile
+    // (no custom claim required). The user doc must exist with role SUPER_ADMIN.
+    function isSuperAdmin() {
+      return signedIn()
+        && userDoc(request.auth.uid).data.role == 'SUPER_ADMIN';
+    }
+
+    function userDoc(uid) {
+      return get(/databases/$(database)/documents/users/$(uid));
+    }
+
+    function userRole(uid) {
+      return signedIn() ? userDoc(uid).data.role : null;
+    }
+
+    function userSchoolId(uid) {
+      return signedIn() ? userDoc(uid).data.schoolId : null;
+    }
+
+    function isOwner(uid) {
+      return signedIn() && request.auth.uid == uid;
+    }
+
+    // Is the requester a verified member of this school?
+    function isSchoolMember(schoolId) {
+      return signedIn()
+        && schoolId != null
+        && userSchoolId(request.auth.uid) == schoolId
+        && userRole(request.auth.uid) in ['SUPER_ADMIN', 'DIRECTOR', 'TEACHER'];
+    }
+
+    // Is the requester the director of this school?
+    function isSchoolDirector(schoolId) {
+      return signedIn() && schoolId != null
+        && get(/databases/$(database)/documents/schools/$(schoolId)).data.directorId == request.auth.uid;
+    }
+
+    // Director of the school, or super admin.
+    function isSchoolAdmin(schoolId) {
+      return isSuperAdmin() || isSchoolDirector(schoolId);
+    }
+
+    // Is the requester a parent of the student referenced by id?
+    function isParentOf(studentId) {
+      return signedIn()
+        && get(/databases/$(database)/documents/students/$(studentId)).data.parentEmail
+           == request.auth.token.email;
+    }
+
+    // ---------- Collections ----------
+
+    // Users: self, super admin, staff of the same school, or a partner
+    // viewing the people they referred.
+    match /users/{uid} {
+      allow read: if signedIn() && (
+        isOwner(uid)
+        || isSuperAdmin()
+        || (resource.data.schoolId != null
+            && userSchoolId(request.auth.uid) == resource.data.schoolId)
+        || (userRole(request.auth.uid) == 'PARTNER'
+            && resource.data.referredBy == userDoc(request.auth.uid).data.referralCode)
+      );
+      allow create: if signedIn();
+      allow update, delete: if signedIn() && (
+        isOwner(uid)
+        || isSuperAdmin()
+        || (userSchoolId(request.auth.uid) == resource.data.schoolId
+            && userSchoolId(request.auth.uid) != null
+            && isSchoolDirector(userSchoolId(request.auth.uid)))
+      );
+    }
+
+    // Schools: public info (needed for anonymous invite/join pages); only
+    // the director / super admin can write.
+    match /schools/{schoolId} {
+      allow read: if true;
+      allow write: if isSchoolAdmin(schoolId);
+    }
+
+    // Classes: teachers/directors of the school manage them; members read.
+    match /classes/{classId} {
+      allow read: if signedIn() && isSchoolMember(resource.data.schoolId);
+      allow write: if isSchoolAdmin(resource.data.schoolId);
+    }
+
+    // Students: members read; a parent may read their own children.
+    match /students/{studentId} {
+      allow read: if signedIn() && (
+        isSchoolMember(resource.data.schoolId)
+        || isSuperAdmin()
+        || resource.data.parentEmail == request.auth.token.email
+      );
+      allow create: if signedIn() && (isSchoolAdmin(request.resource.data.schoolId)
+                                      || userRole(request.auth.uid) == 'TEACHER');
+      allow update, delete: if isSchoolMember(resource.data.schoolId);
+    }
+
+    // Scores (CA1/CA2/Exam): teachers/directors read/write their school's data;
+    // parents can read their own child's scores.
+    match /scores/{scoreId} {
+      allow read: if signedIn() && (
+        isSchoolMember(resource.data.schoolId)
+        || isSuperAdmin()
+        || isParentOf(resource.data.studentId)
+      );
+      allow write: if isSchoolMember(resource.data.schoolId);
+    }
+
+    // Attendance: roll call by teachers/directors.
+    match /attendance/{attendanceId} {
+      allow read: if signedIn() && (isSchoolMember(resource.data.schoolId) || isSuperAdmin());
+      allow write: if isSchoolMember(resource.data.schoolId);
+    }
+
+    // Fees / payments: directors manage; school members read.
+    match /fees/{feeId} {
+      allow read: if signedIn() && (isSchoolMember(resource.data.schoolId) || isSuperAdmin());
+      allow write: if isSchoolAdmin(resource.data.schoolId);
+    }
+
+    // Reports (report cards): teachers write; school members and parents read.
+    match /reports/{reportId} {
+      allow read: if signedIn() && (
+        isSchoolMember(resource.data.schoolId)
+        || isSuperAdmin()
+        || isParentOf(resource.data.studentId)
+      );
+      allow write: if isSchoolMember(resource.data.schoolId);
+    }
+
+    // Subscriptions: directors create; directors/super admin read and approve.
+    match /subscriptions/{subscriptionId} {
+      allow create: if signedIn() && isSchoolAdmin(request.resource.data.schoolId);
+      allow read: if signedIn() && (isSchoolAdmin(resource.data.schoolId) || isSuperAdmin());
+      allow update: if signedIn() && (isSchoolAdmin(resource.data.schoolId) || isSuperAdmin());
+      allow delete: if false;
+    }
+
+    // Commissions: a partner reads theirs; super admin reads/processes.
+    match /commissions/{commissionId} {
+      allow read: if signedIn() && (request.auth.uid == resource.data.partnerId || isSuperAdmin());
+      allow update: if signedIn() && isSuperAdmin();
+      allow create, delete: if false;
+    }
+
+    // Parent invite links (capability tokens): readable to redeem; only the
+    // school director may create them.
+    match /parentInvites/{inviteId} {
+      allow read: if true;
+      allow create: if signedIn() && isSchoolAdmin(request.resource.data.schoolId);
+      allow update, delete: if false;
+    }
+
+    // Explicitly deny anything not matched above (safe default).
+    match /{document=**} {
+      allow read, write: if false;
+    }
+  }
+}

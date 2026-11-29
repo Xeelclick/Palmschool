@@ -1,0 +1,151 @@
+/**
+ * School Manager — Cloud Functions (deployable bundle).
+ * Self-contained: verification, welcome-on-approval, and subscription-approval
+ * handling (grant director access + create 15% partner commission).
+ */
+import { onCall, HttpsError } from 'firebase-functions/v2/https';
+import { onDocumentUpdated } from 'firebase-functions/v2/firestore';
+import { getAuth } from 'firebase-admin/auth';
+import { getFirestore, FieldValue } from 'firebase-admin/firestore';
+import { initializeApp } from 'firebase-admin/app';
+
+initializeApp();
+const db = getFirestore();
+const RATE = 0.15;
+
+/* ---------------------------------------------------------------- */
+/* Resend email helper                                               */
+/* ---------------------------------------------------------------- */
+async function sendEmail(to: string, subject: string, html: string) {
+  const key = process.env.RESEND_API_KEY;
+  if (!key) {
+    console.warn('[email] RESEND_API_KEY not set — email skipped (simulated).', { to, subject });
+    return { simulated: true };
+  }
+  const res = await fetch('https://api.resend.com/emails', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${key}` },
+    body: JSON.stringify({ from: 'School Manager <noreply@palmschool.online>', to: [to], subject, html }),
+  });
+  if (!res.ok) throw new Error('Email send failed: ' + (await res.text()));
+  return res.json();
+}
+
+const shell = (inner: string) => `
+  <div style="font-family:Arial,sans-serif;max-width:560px;margin:auto;color:#0f172a">
+    <div style="background:#003366;padding:16px 24px;border-radius:12px 12px 0 0">
+      <b style="color:#fff;font-size:18px">🎓 School Manager</b>
+    </div>
+    <div style="border:1px solid #e2e8f0;padding:24px">${inner}</div>
+  </div>`;
+
+/* ---------------------------------------------------------------- */
+/* 1. Verification email (callable)                                  */
+/* ---------------------------------------------------------------- */
+export const sendVerificationEmail = onCall(async (request) => {
+  const uid = request.auth?.uid;
+  if (!uid) throw new HttpsError('unauthenticated', 'Sign in required.');
+  const user = await getAuth().getUser(uid);
+  const email = user.email;
+  if (!email) throw new HttpsError('failed-precondition', 'No email on account.');
+  const name = user.displayName || email.split('@')[0];
+
+  const verifyUrl = await getAuth().generateEmailVerificationLink(email, {
+    url: 'https://schoolmanager.app/pending-approval',
+    handleCodeInApp: true,
+  });
+
+  await sendEmail(
+    email,
+    'Verify your email — School Manager',
+    shell(`<h2>Hi ${name}, verify your email</h2><p>Confirm your address so you can be approved.</p>
+      <a href="${verifyUrl}" style="display:inline-block;background:#003366;color:#fff;padding:12px 24px;border-radius:8px;text-decoration:none">Verify my email</a>
+      <p style="font-size:12px;color:#94a3b8">${verifyUrl}</p>`)
+  );
+  return { success: true };
+});
+
+/* ---------------------------------------------------------------- */
+/* 2. Welcome email on user approval                                  */
+/* ---------------------------------------------------------------- */
+export const sendWelcomeEmailOnApproval = onDocumentUpdated('users/{uid}', async (event) => {
+  const before = event.data?.before.data();
+  const after = event.data?.after.data();
+  if (!before || !after) return;
+  if (before.status === 'APPROVED' || after.status !== 'APPROVED') return;
+
+  const email = after.email;
+  if (!email) return;
+  const name = after.name || email.split('@')[0];
+
+  await sendEmail(
+    email,
+    'Welcome aboard! Your account is approved 🎉',
+    shell(`<h2>Congratulations, ${name}!</h2>
+      <p>Your account has been approved. You now have access to the School Manager dashboard.</p>
+      <p>Role: <b>${after.role}</b> • School: <b>${after.schoolName || '—'}</b></p>
+      <a href="https://schoolmanager.app/login" style="display:inline-block;background:#22c55e;color:#fff;padding:12px 24px;border-radius:8px;text-decoration:none">Go to dashboard</a>`)
+  );
+});
+
+/* ---------------------------------------------------------------- */
+/* 3. Subscription approved → grant director access + partner commission */
+/* ---------------------------------------------------------------- */
+export const onSubscriptionApproved = onDocumentUpdated('subscriptions/{subscriptionId}', async (event) => {
+  const before = event.data?.before.data();
+  const after = event.data?.after.data();
+  if (!before || !after) return;
+  if (before.status === 'APPROVED' || after.status !== 'APPROVED') return;
+
+  const { schoolId, partnerId, amountPaid, term, session } = after;
+  const paid = Number(amountPaid) || 0;
+
+  // Grant the school full access: mark school approved + director approved.
+  // Also add the purchased students to the school's paid capacity (hard cap).
+  const schoolSnap = await db.collection('schools').doc(schoolId).get().catch(() => null);
+  if (schoolSnap?.exists) {
+    const school = schoolSnap.data()!;
+    await db.collection('schools').doc(schoolId).update({
+      status: 'APPROVED',
+      paidCapacity: FieldValue.increment(Number(after.studentCount) || 0),
+    });
+    if (school.directorId) {
+      await db.collection('users').doc(school.directorId).update({ status: 'APPROVED' });
+    }
+  }
+
+  // Partner commission (if referred).
+  if (partnerId) {
+    const commissionAmount = Math.round(paid * RATE * 100) / 100;
+    const commissionRef = db.collection('commissions').doc();
+    await commissionRef.set({
+      partnerId,
+      schoolId,
+      subscriptionId: event.params.subscriptionId,
+      subscriptionAmount: paid,
+      rate: RATE,
+      commissionAmount,
+      status: 'PENDING',
+      term,
+      session,
+      createdAt: FieldValue.serverTimestamp(),
+    });
+
+    await db.collection('users').doc(partnerId).update({
+      'earnings.pending': FieldValue.increment(commissionAmount),
+      'earnings.totalEarned': FieldValue.increment(commissionAmount),
+    });
+
+    const partner = await db.collection('users').doc(partnerId).get();
+    const pd = partner.data() || {};
+    if (pd.email) {
+      await sendEmail(
+        pd.email,
+        '🎉 You earned a 15% commission!',
+        shell(`<h2>Hi ${pd.name || 'Partner'}, you earned a commission!</h2>
+          <p>A referred school completed a termly subscription of <b>₦${paid.toLocaleString()}</b>.</p>
+          <p style="font-size:24px">₦${commissionAmount.toLocaleString()}</p>`)
+      );
+    }
+  }
+});

@@ -1,0 +1,40 @@
+import { Routes, Route } from 'react-router-dom';
+import ProtectedRoute from './components/ProtectedRoute';
+import Home from './pages/Home';
+import Signup from './pages/Signup';
+import Login from './pages/Login';
+import VerifyEmail from './pages/VerifyEmail';
+import PendingApproval from './pages/PendingApproval';
+import CompleteProfile from './pages/CompleteProfile';
+import JoinStaff from './pages/JoinStaff';
+import ParentJoin from './pages/ParentJoin';
+import ParentDashboard from './pages/parent/ParentDashboard';
+import AdminDashboard from './pages/admin/AdminDashboard';
+import DirectorDashboard from './pages/director/DirectorDashboard';
+import TeacherDashboard from './pages/teacher/TeacherDashboard';
+import PartnerDashboard from './pages/partner/PartnerDashboard';
+import WhatsAppButton from './components/WhatsAppButton';
+
+export default function App() {
+  return (
+    <>
+    <Routes>
+      <Route path="/" element={<Home />} />
+      <Route path="/signup" element={<Signup />} />
+      <Route path="/login" element={<Login />} />
+      <Route path="/verify-email" element={<VerifyEmail />} />
+      <Route path="/pending-approval" element={<PendingApproval />} />
+      <Route path="/complete-profile" element={<CompleteProfile />} />
+      <Route path="/join" element={<JoinStaff />} />
+      <Route path="/parent/join" element={<ParentJoin />} />
+
+      <Route path="/admin" element={<ProtectedRoute roles={['SUPER_ADMIN']}><AdminDashboard /></ProtectedRoute>} />
+      <Route path="/director" element={<ProtectedRoute roles={['DIRECTOR']}><DirectorDashboard /></ProtectedRoute>} />
+      <Route path="/teacher" element={<ProtectedRoute roles={['TEACHER']}><TeacherDashboard /></ProtectedRoute>} />
+      <Route path="/partner" element={<ProtectedRoute roles={['PARTNER']}><PartnerDashboard /></ProtectedRoute>} />
+      <Route path="/parent" element={<ProtectedRoute roles={['PARENT']}><ParentDashboard /></ProtectedRoute>} />
+    </Routes>
+    <WhatsAppButton />
+    </>
+  );
+}

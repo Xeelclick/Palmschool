@@ -1,0 +1,113 @@
+import { useState } from 'react';
+import { useNavigate } from 'react-router-dom';
+import { sendEmailVerification } from 'firebase/auth';
+import { addDoc, collection, serverTimestamp, doc, updateDoc } from 'firebase/firestore';
+import { auth, db } from '../firebase';
+import { useAuth } from '../context/AuthContext';
+import { getReferralCode } from '../lib/referral';
+import { Role } from '../types';
+
+/** Used after Google sign-in: choose role ( + school) to complete your profile. */
+function makeCode(prefix: string) {
+  const tail = Math.random().toString(36).slice(2, 8).toUpperCase();
+  return `${prefix}-${tail}`;
+}
+
+export default function CompleteProfile() {
+  const navigate = useNavigate();
+  const { completeProfile } = useAuth();
+
+  const [role, setRole] = useState<Role>('DIRECTOR');
+  const [schoolName, setSchoolName] = useState('');
+  const [error, setError] = useState('');
+  const [busy, setBusy] = useState(false);
+
+  const referral = getReferralCode();
+
+  const submit = async (e: React.FormEvent) => {
+    e.preventDefault();
+    setBusy(true);
+    setError('');
+    try {
+      if (role === 'DIRECTOR' && !schoolName.trim()) throw new Error('Enter your school name.');
+
+      let schoolId = '';
+      let schoolCode = '';
+      if (role === 'DIRECTOR') {
+        schoolCode = makeCode('SCH').slice(4);
+        const schoolRef = await addDoc(collection(db, 'schools'), {
+          name: schoolName.trim(),
+          code: schoolCode,
+          status: 'PENDING',
+          inviteToken: makeCode('SCH'),
+          studentCount: 0,
+          createdAt: serverTimestamp(),
+        });
+        schoolId = schoolRef.id;
+      }
+
+      await completeProfile({
+        role,
+        schoolName: role === 'DIRECTOR' ? schoolName.trim() : '',
+        referredBy: referral || '',
+        schoolId,
+        schoolCode,
+      });
+
+      // Link the director to the school record (needed for approval grants).
+      if (role === 'DIRECTOR' && schoolId && auth.currentUser) {
+        await updateDoc(doc(db, 'schools', schoolId), {
+          directorId: auth.currentUser.uid,
+          directorName: auth.currentUser.displayName || auth.currentUser.email || 'Director',
+          directorEmail: auth.currentUser.email || '',
+        });
+      }
+
+      await sendEmailVerification(auth.currentUser!).catch(() => {}); // best-effort
+      navigate('/verify-email');
+    } catch (err: any) {
+      setError(err.message || 'Could not complete profile.');
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  return (
+    <div className="min-h-screen flex items-center justify-center bg-slate-50 px-4 py-8">
+      <form onSubmit={submit} className="bg-white rounded-2xl shadow-sm border border-slate-200 p-8 w-full max-w-md space-y-4">
+        <div>
+          <h1 className="text-2xl font-extrabold">One more step</h1>
+          <p className="text-sm text-slate-500">You signed in with Google. Choose your role to finish setting up your account.</p>
+        </div>
+
+        {referral && (
+          <p className="text-sm bg-emerald-50 border border-emerald-200 text-emerald-700 rounded-lg p-2">
+            🎁 Invited by partner (code <strong>{referral}</strong>)
+          </p>
+        )}
+
+        {error && <p className="text-sm text-red-600">{error}</p>}
+
+        <div className="grid grid-cols-2 gap-3">
+          <button type="button" onClick={() => setRole('DIRECTOR')}
+            className={`border rounded-xl px-3 py-3 text-sm font-bold ${role === 'DIRECTOR' ? 'border-emerald-600 bg-emerald-50 text-emerald-700' : 'border-slate-300 text-slate-500'}`}>
+            🏫 School Director
+          </button>
+          <button type="button" onClick={() => setRole('PARTNER')}
+            className={`border rounded-xl px-3 py-3 text-sm font-bold ${role === 'PARTNER' ? 'border-emerald-600 bg-emerald-50 text-emerald-700' : 'border-slate-300 text-slate-500'}`}>
+            💼 Partner (15%)
+          </button>
+        </div>
+
+        {role === 'DIRECTOR' && (
+          <input required value={schoolName} onChange={(e) => setSchoolName(e.target.value)} placeholder="School name"
+            className="w-full border border-slate-300 rounded-xl px-4 py-2.5 text-sm focus:outline-none focus:ring-2 focus:ring-emerald-500" />
+        )}
+
+        <button disabled={busy} className="w-full bg-emerald-600 hover:bg-emerald-500 disabled:opacity-50 text-white font-bold py-3 rounded-xl text-sm">
+          {busy ? 'Saving…' : 'Finish setup'}
+        </button>
+      </form>
+    </div>
+  );
+}

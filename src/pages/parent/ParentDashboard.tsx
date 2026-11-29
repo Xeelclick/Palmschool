@@ -65,8 +65,8 @@ export default function ParentDashboard() {
     if (!selectedId) { setScores([]); setReports([]); return; }
     const qs = query(collection(db, 'scores'), where('studentId', '==', selectedId));
     const qr = query(collection(db, 'reports'), where('studentId', '==', selectedId));
-    const unsubS = onSnapshot(qs, (snap) => setScores(snap.docs.map((d) => ({ id: d.id, ...d.data() } as ScoreRow)));
-    const unsubR = onSnapshot(qr, (snap) => setReports(snap.docs.map((d) => ({ id: d.id, ...d.data() } as ReportRow)));
+    const unsubS = onSnapshot(qs, (snap) => setScores(snap.docs.map((d) => ({ id: d.id, ...d.data() } as ScoreRow))));
+    const unsubR = onSnapshot(qr, (snap) => setReports(snap.docs.map((d) => ({ id: d.id, ...d.data() } as ReportRow))));
     return () => { unsubS(); unsubR(); };
   }, [selectedId]);
 

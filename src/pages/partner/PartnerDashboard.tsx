@@ -17,17 +17,17 @@ export default function PartnerDashboard() {
   useEffect(() => {
     if (!code) return;
     const q = query(collection(db, 'users'), where('referredBy', '==', code));
-    return onSnapshot(q, (snap) => setReferrals(snap.docs.map((d) => ({ uid: d.id, ...d.data() } as UserProfile)));
+    return onSnapshot(q, (snap) => setReferrals(snap.docs.map((d) => ({ uid: d.id, ...d.data() } as UserProfile))));
   }, [code]);
 
   useEffect(() => {
     if (!profile?.uid) return;
     const q = query(collection(db, 'commissions'), where('partnerId', '==', profile.uid));
-    return onSnapshot(q, (snap) => setCommissions(snap.docs.map((d) => ({ id: d.id, ...d.data() } as Commission)));
+    return onSnapshot(q, (snap) => setCommissions(snap.docs.map((d) => ({ id: d.id, ...d.data() } as Commission))));
   }, [profile?.uid]);
 
   useEffect(() => {
-    return onSnapshot(collection(db, 'schools'), (snap) => setSchools(snap.docs.map((d) => ({ id: d.id, ...d.data() } as School)));
+    return onSnapshot(collection(db, 'schools'), (snap) => setSchools(snap.docs.map((d) => ({ id: d.id, ...d.data() } as School))));
   }, []);
 
   const link = code ? `${window.location.origin}/signup?ref=${code}` : '';

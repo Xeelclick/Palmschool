@@ -32,7 +32,7 @@ export default function DirectorDashboard() {
   useEffect(() => {
     if (!schoolId) return;
     const q = query(collection(db, 'users'), where('schoolId', '==', schoolId), where('role', '==', 'TEACHER'));
-    return onSnapshot(q, (snap) => setStaff(snap.docs.map((d) => ({ uid: d.id, ...d.data() } as UserProfile)));
+    return onSnapshot(q, (snap) => setStaff(snap.docs.map((d) => ({ uid: d.id, ...d.data() } as UserProfile))));
   }, [schoolId]);
 
   useEffect(() => {

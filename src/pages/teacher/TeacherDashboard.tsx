@@ -24,7 +24,7 @@ export default function TeacherDashboard() {
   useEffect(() => {
     if (!schoolId) return;
     const q = query(collection(db, 'classes'), where('schoolId', '==', schoolId));
-    return onSnapshot(q, (snap) => setClasses(snap.docs.map((d) => ({ id: d.id, ...d.data() } as ClassRow)));
+    return onSnapshot(q, (snap) => setClasses(snap.docs.map((d) => ({ id: d.id, ...d.data() } as ClassRow))));
   }, [schoolId]);
 
   // A teacher sees classes they are assigned to (form class or subject assignments).
@@ -33,7 +33,7 @@ export default function TeacherDashboard() {
   useEffect(() => {
     if (!selectedClass) return;
     const q = query(collection(db, 'students'), where('className', '==', selectedClass));
-    return onSnapshot(q, (snap) => setStudents(snap.docs.map((d) => ({ id: d.id, ...d.data() } as StudentRow)));
+    return onSnapshot(q, (snap) => setStudents(snap.docs.map((d) => ({ id: d.id, ...d.data() } as StudentRow))));
   }, [selectedClass]);
 
   const markAll = (status: string) => {

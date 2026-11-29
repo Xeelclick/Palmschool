@@ -18,28 +18,28 @@ export default function AdminDashboard() {
 
   useEffect(() => {
     const q = query(collection(db, 'users'), where('status', '==', 'PENDING'));
-    return onSnapshot(q, (snap) => setPendingUsers(snap.docs.map((d) => ({ uid: d.id, ...d.data() } as UserProfile)));
+    return onSnapshot(q, (snap) => setPendingUsers(snap.docs.map((d) => ({ uid: d.id, ...d.data() } as UserProfile))));
   }, []);
 
   useEffect(() => {
     const q = query(collection(db, 'users'), where('role', '==', 'PARTNER'));
-    return onSnapshot(q, (snap) => setPartners(snap.docs.map((d) => ({ uid: d.id, ...d.data() } as UserProfile)));
+    return onSnapshot(q, (snap) => setPartners(snap.docs.map((d) => ({ uid: d.id, ...d.data() } as UserProfile))));
   }, []);
 
   useEffect(() => {
     return onSnapshot(collection(db, 'commissions'), (snap) =>
-      setCommissions(snap.docs.map((d) => ({ id: d.id, ...d.data() } as Commission)));
+      setCommissions(snap.docs.map((d) => ({ id: d.id, ...d.data() } as Commission))));
   }, []);
 
   useEffect(() => {
     return onSnapshot(collection(db, 'schools'), (snap) =>
-      setSchools(snap.docs.map((d) => ({ id: d.id, ...d.data() } as School)));
+      setSchools(snap.docs.map((d) => ({ id: d.id, ...d.data() } as School))));
   }, []);
 
   useEffect(() => {
     const q = query(collection(db, 'subscriptions'), where('status', '==', 'PENDING'));
     return onSnapshot(q, (snap) =>
-      setSubs(snap.docs.map((d) => ({ id: d.id, ...d.data() } as Subscription)));
+      setSubs(snap.docs.map((d) => ({ id: d.id, ...d.data() } as Subscription))));
   }, []);
 
   const approveUser = async (uid: string) => {

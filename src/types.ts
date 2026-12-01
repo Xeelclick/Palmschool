@@ -41,6 +41,7 @@ export interface School {
   directorEmail: string;
   status: UserStatus;
   inviteToken: string;
+  logoUrl?: string;   // base64 data URL of the school logo
   studentCount?: number;   // currently enrolled students
   paidCapacity?: number;   // students paid for (hard cap)
   createdAt?: string;
@@ -67,6 +68,7 @@ export interface Student {
   schoolId: string;
   fullName: string;
   className: string;
+  admissionNumber?: string;
   gender?: string;
   parentName?: string;
   parentEmail?: string;

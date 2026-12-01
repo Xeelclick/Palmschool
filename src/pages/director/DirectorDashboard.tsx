@@ -1,7 +1,8 @@
 import { useEffect, useState } from 'react';
 import { useSearchParams } from 'react-router-dom';
-import { collection, onSnapshot, query, where, doc, getDoc, updateDoc, addDoc, serverTimestamp, FieldValue } from 'firebase/firestore';
+import { collection, onSnapshot, query, where, doc, getDoc, getDocs, updateDoc, addDoc, serverTimestamp, FieldValue } from 'firebase/firestore';
 import { db } from '../../firebase';
+import { buildBulkReportPdf } from '../../lib/reportPdf';
 import Layout from '../../components/Layout';
 import FeeCalculator from '../../components/FeeCalculator';
 import { useAuth } from '../../context/AuthContext';
@@ -18,6 +19,11 @@ export default function DirectorDashboard() {
   const [students, setStudents] = useState<any[]>([]);
   const [studentError, setStudentError] = useState('');
   const [copied, setCopied] = useState('');
+  const [reportClass, setReportClass] = useState('');
+  const [reportBusy, setReportBusy] = useState(false);
+  const [reportMsg, setReportMsg] = useState('');
+  const [logoBusy, setLogoBusy] = useState(false);
+  const [logoMsg, setLogoMsg] = useState('');
 
   const schoolId = profile?.schoolId || '';
 
@@ -92,10 +98,14 @@ export default function DirectorDashboard() {
       return;
     }
 
+    const manualAdm = String(fd.get('admissionNumber') || '').trim();
+    const admissionNumber = manualAdm || `ADM-${school.code || ''}-${String(enrolled + 1).padStart(4, '0')}`;
+
     await addDoc(collection(db, 'students'), {
       schoolId,
       fullName: name,
       className,
+      admissionNumber,
       gender: String(fd.get('gender') || 'Female'),
       parentName: String(fd.get('parentName') || ''),
       parentEmail: String(fd.get('parentEmail') || '').trim().toLowerCase(),
@@ -124,6 +134,62 @@ export default function DirectorDashboard() {
       setCopied(s.id);
       setTimeout(() => setCopied(''), 2000);
     } catch { /* clipboard unavailable */ }
+
+  const fileToLogo = (file: File): Promise<string> =>
+    new Promise((resolve, reject) => {
+      const reader = new FileReader();
+      reader.onload = () => {
+        const img = new Image();
+        img.onload = () => {
+          const MAX = 256;
+          const scale = Math.min(1, MAX / Math.max(img.width, img.height));
+          const w = Math.round(img.width * scale), h = Math.round(img.height * scale);
+          const c = document.createElement('canvas');
+          c.width = w; c.height = h;
+          c.getContext('2d')!.drawImage(img, 0, 0, w, h);
+          resolve(c.toDataURL('image/jpeg', 0.8));
+        };
+        img.onerror = reject;
+        img.src = String(reader.result);
+      };
+      reader.onerror = reject;
+      reader.readAsDataURL(file);
+    });
+
+  const saveLogo = async (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    if (!file || !school) return;
+    setLogoBusy(true); setLogoMsg('');
+    try {
+      const dataUrl = await fileToLogo(file);
+      await updateDoc(doc(db, 'schools', schoolId), { logoUrl: dataUrl });
+      setLogoMsg('Logo saved — it will appear on report sheets.');
+    } catch { setLogoMsg('Could not read that image.'); }
+    finally { setLogoBusy(false); }
+  };
+
+  const downloadClassResults = async () => {
+    if (!school || !reportClass) return;
+    setReportBusy(true); setReportMsg('');
+    try {
+      const classStudents = students.filter((s) => s.className === reportClass);
+      if (!classStudents.length) throw new Error('No students in this class.');
+      const entries = await Promise.all(classStudents.map(async (s) => {
+        const [ss, rr] = await Promise.all([
+          getDocs(query(collection(db, 'scores'), where('studentId', '==', s.id))),
+          getDocs(query(collection(db, 'reports'), where('studentId', '==', s.id))),
+        ]);
+        const scores = ss.docs.map((d) => ({ ...(d.data() as object) }));
+        const remark = (rr.docs[rr.docs.length - 1] as any)?.data()?.remark || '';
+        const clsName = classes.find((c) => c.id === reportClass)?.name || s.className;
+        return { student: { id: s.id, fullName: s.fullName, className: clsName, admissionNumber: s.admissionNumber }, scores, remark };
+      }));
+      const pdf = buildBulkReportPdf({ school: { name: school.name, motto: school.motto, address: school.address, logoUrl: school.logoUrl }, entries });
+      const clsName = classes.find((c) => c.id === reportClass)?.name || reportClass;
+      pdf.save(`${school.name.replace(/\s+/g, '_')}_${clsName}_results.pdf`);
+      setReportMsg(`Downloaded ${entries.length} result sheet(s) (A4).`);
+    } catch (err: any) { setReportMsg(err.message || 'Failed to generate results.'); }
+    finally { setReportBusy(false); }
   };
 
   return (
@@ -132,7 +198,7 @@ export default function DirectorDashboard() {
       <p className="text-slate-500 text-sm mb-6">{school?.name || 'Loading school…'} • code {school?.code || '—'}</p>
 
       <div className="flex gap-2 mb-6 flex-wrap">
-        {['dashboard', 'staff', 'classes', 'students', 'parents', 'subscription'].map((t) => (
+        {['dashboard', 'staff', 'classes', 'students', 'parents', 'reports', 'settings', 'subscription'].map((t) => (
           <button key={t} onClick={() => setParams({ tab: t })}
             className={`px-4 py-2 rounded-xl text-sm font-bold ${tab === t ? 'bg-slate-900 text-white' : 'bg-white border border-slate-300 text-slate-600'}`}>
             {t}
@@ -230,6 +296,8 @@ export default function DirectorDashboard() {
                 <option value="" disabled>Select class</option>
                 {classes.map((c) => <option key={c.id} value={c.id}>{c.name}</option>)}
               </select>
+              <input name="admissionNumber" placeholder={`Admission no (auto: ADM-${school.code || ''}-${String((school.studentCount || 0) + 1).padStart(4, '0')})`}
+                className="w-full border border-slate-300 rounded-xl px-3 py-2 text-sm" />
               <select name="gender" defaultValue="Female" className="w-full border border-slate-300 rounded-xl px-3 py-2 text-sm">
                 <option value="Male">Male</option>
                 <option value="Female">Female</option>
@@ -249,7 +317,10 @@ export default function DirectorDashboard() {
             <div className="space-y-2 max-h-96 overflow-auto">
               {students.map((s) => (
                 <div key={s.id} className="flex items-center justify-between border-b border-slate-100 pb-2 text-sm">
-                  <span>{s.fullName}</span>
+                  <span>
+                    <span className="block font-medium">{s.fullName}</span>
+                    <span className="text-xs text-slate-400">Adm: {s.admissionNumber || '—'}</span>
+                  </span>
                   <span className="text-xs text-slate-400">{classes.find((c) => c.id === s.className)?.name || s.className}</span>
                 </div>
               ))}
@@ -280,6 +351,50 @@ export default function DirectorDashboard() {
             {students.filter((s) => s.parentEmail).length === 0 && (
               <p className="text-sm text-slate-500">Add students with a parent email first (use the Students tab).</p>
             )}
+          </div>
+        </div>
+      )}
+
+
+      {tab === 'reports' && (
+        <div className="bg-white border border-slate-200 rounded-2xl p-6 max-w-xl space-y-4">
+          <h2 className="text-lg font-bold">Bulk result sheets (A4)</h2>
+          <p className="text-sm text-slate-500">Pick a class to download one A4 report per student in a single PDF.</p>
+          <select value={reportClass} onChange={(e) => setReportClass(e.target.value)} className="w-full border border-slate-300 rounded-xl px-3 py-2 text-sm">
+            <option value="">Select class</option>
+            {classes.map((c) => <option key={c.id} value={c.id}>{c.name}</option>)}
+          </select>
+          <button onClick={downloadClassResults} disabled={!reportClass || reportBusy} className="w-full bg-emerald-600 hover:bg-emerald-500 text-white rounded-xl py-2.5 text-sm font-bold disabled:opacity-40">
+            {reportBusy ? 'Generating…' : 'Download bulk results (PDF)'}
+          </button>
+          {reportMsg && <p className="text-sm text-slate-600">{reportMsg}</p>}
+        </div>
+      )}
+
+      {tab === 'settings' && (
+        <div className="bg-white border border-slate-200 rounded-2xl p-6 max-w-xl space-y-5">
+          <h2 className="text-lg font-bold">School branding</h2>
+          <div className="flex items-center gap-4">
+            {school?.logoUrl
+              ? <img src={school.logoUrl} alt="School logo" className="w-20 h-20 object-contain border border-slate-200 rounded-xl p-1" />
+              : <div className="w-20 h-20 rounded-xl bg-slate-100 border border-dashed border-slate-300 flex items-center justify-center text-slate-400 text-xs text-center px-1">No logo</div>}
+            <div>
+              <label className="inline-block px-4 py-2 bg-slate-900 text-white rounded-xl text-sm font-bold cursor-pointer">
+                {logoBusy ? 'Uploading…' : 'Upload logo'}
+                <input type="file" accept="image/*" className="hidden" onChange={saveLogo} disabled={logoBusy} />
+              </label>
+              <p className="text-xs text-slate-500 mt-2">Appears on your report sheets. Re-upload to change.</p>
+              {logoMsg && <p className="text-xs text-emerald-700 mt-1">{logoMsg}</p>}
+            </div>
+          </div>
+          <div className="border-t border-slate-100 pt-4">
+            <h3 className="text-sm font-bold mb-2">School details</h3>
+            <dl className="text-sm space-y-1">
+              <div><span className="text-slate-500">Name:</span> {school?.name}</div>
+              <div><span className="text-slate-500">Code:</span> {school?.code}</div>
+              <div><span className="text-slate-500">Motto:</span> {school?.motto || '—'}</div>
+              <div><span className="text-slate-500">Address:</span> {school?.address || '—'}</div>
+            </dl>
           </div>
         </div>
       )}

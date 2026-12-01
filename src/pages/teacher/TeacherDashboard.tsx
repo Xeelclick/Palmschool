@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react';
-import { collection, onSnapshot, query, where, doc, addDoc, serverTimestamp } from 'firebase/firestore';
+import { collection, onSnapshot, query, where, doc, getDoc, updateDoc, addDoc, serverTimestamp, FieldValue } from 'firebase/firestore';
 import { db } from '../../firebase';
+import { School } from '../../types';
 import Layout from '../../components/Layout';
 import { useAuth } from '../../context/AuthContext';
 
@@ -12,6 +13,7 @@ export default function TeacherDashboard() {
   const [classes, setClasses] = useState<ClassRow[]>([]);
   const [students, setStudents] = useState<StudentRow[]>([]);
   const [selectedClass, setSelectedClass] = useState('');
+  const adAdmissionNumber = school ? `ADM-${school.code || 'SCH'}-${String((school.studentCount || 0) + 1).padStart(4, '0')}` : '';
   const [subject, setSubject] = useState('Mathematics');
   const [today, setToday] = useState(new Date().toISOString().slice(0, 10));
   const [attendance, setAttendance] = useState<Record<string, string>>({});
@@ -20,6 +22,48 @@ export default function TeacherDashboard() {
 
   const schoolId = profile?.schoolId || '';
   const assignedClassId = profile?.assignedFormClassId || '';
+
+  const [school, setSchool] = useState<School | null>(null);
+  const [regMsg, setRegMsg] = useState('');
+  const [regErr, setRegErr] = useState('');
+
+  useEffect(() => {
+    if (!schoolId) return;
+    getDoc(doc(db, 'schools', schoolId)).then((snap) => {
+      if (snap.exists()) setSchool({ id: snap.id, ...snap.data() } as School);
+    });
+  }, [schoolId]);
+
+  const registerStudent = async (e: React.FormEvent) => {
+    e.preventDefault();
+    const fd = new FormData(e.currentTarget as HTMLFormElement);
+    const name = String(fd.get('name') || '').trim();
+    const targetClass = selectedClass || assignedClassId;
+    if (!name || !targetClass) { setRegErr('Student name and a class are required.'); return; }
+    if (school && (school.studentCount || 0) >= (school.paidCapacity || 0)) {
+      setRegErr(`Capacity reached (${school.studentCount}/${school.paidCapacity}). Ask the Director to increase the plan.`);
+      return;
+    }
+    const adm = String(fd.get('admissionNumber') || '').trim()
+      || `ADM-${school?.code || 'SCH'}-${String((school?.studentCount || 0) + 1).padStart(4, '0')}`;
+    try {
+      await addDoc(collection(db, 'students'), {
+        schoolId,
+        fullName: name,
+        className: targetClass,
+        admissionNumber: adm,
+        gender: String(fd.get('gender') || 'Female'),
+        parentName: String(fd.get('parentName') || ''),
+        parentEmail: String(fd.get('parentEmail') || '').trim().toLowerCase(),
+        parentPhone: String(fd.get('parentPhone') || ''),
+        createdAt: serverTimestamp(),
+      });
+      if (schoolId) await updateDoc(doc(db, 'schools', schoolId), { studentCount: FieldValue.increment(1) });
+      setRegMsg(`Registered ${name}. Admission no: ${adm}`);
+      setRegErr('');
+      (e.currentTarget as HTMLFormElement).reset();
+    } catch { setRegErr('Failed to register student.'); }
+  };
 
   useEffect(() => {
     if (!schoolId) return;
@@ -96,6 +140,33 @@ export default function TeacherDashboard() {
           <option value="">Select a class…</option>
           {myClasses.map((c) => <option key={c.id} value={c.id}>{c.name}</option>)}
         </select>
+      </div>
+
+
+      <div className="bg-white border border-slate-200 rounded-2xl p-5 mb-6 max-w-xl">
+        <h2 className="text-lg font-bold mb-1">Register a student</h2>
+        <p className="text-sm text-slate-500 mb-3">Form masters can register class members here. The student is added to <strong>{myClasses.find((c) => c.id === (selectedClass || assignedClassId))?.name || 'your class'}</strong>.</p>
+        {regMsg && <p className="text-sm text-emerald-700 bg-emerald-50 border border-emerald-200 rounded-lg p-2 mb-3">{regMsg}</p>}
+        {regErr && <p className="text-sm text-red-600 bg-red-50 border border-red-200 rounded-lg p-2 mb-3">{regErr}</p>}
+        <form onSubmit={registerStudent} className="space-y-3">
+          <input name="name" required placeholder="Full name"
+            className="w-full border border-slate-300 rounded-xl px-3 py-2 text-sm" />
+          <div className="grid grid-cols-2 gap-3">
+            <input name="admissionNumber" placeholder={adAdmissionNumber ? 'Admission (auto) ' + adAdmissionNumber : 'Admission number (auto)'}
+              className="w-full border border-slate-300 rounded-xl px-3 py-2 text-sm" />
+            <select name="gender" defaultValue="Female" className="w-full border border-slate-300 rounded-xl px-3 py-2 text-sm">
+              <option value="Male">Male</option>
+              <option value="Female">Female</option>
+            </select>
+          </div>
+          <input name="parentName" placeholder="Parent name (optional)"
+            className="w-full border border-slate-300 rounded-xl px-3 py-2 text-sm" />
+          <input name="parentEmail" type="email" placeholder="Parent email (for portal access)"
+            className="w-full border border-slate-300 rounded-xl px-3 py-2 text-sm" />
+          <input name="parentPhone" placeholder="Parent phone (optional)"
+            className="w-full border border-slate-300 rounded-xl px-3 py-2 text-sm" />
+          <button className="w-full bg-slate-900 text-white rounded-xl py-2 text-sm font-bold">Register student</button>
+        </form>
       </div>
 
       {selectedClass && (

@@ -134,6 +134,7 @@ export default function DirectorDashboard() {
       setCopied(s.id);
       setTimeout(() => setCopied(''), 2000);
     } catch { /* clipboard unavailable */ }
+  };
 
   const fileToLogo = (file: File): Promise<string> =>
     new Promise((resolve, reject) => {

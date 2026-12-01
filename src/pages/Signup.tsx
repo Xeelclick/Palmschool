@@ -133,7 +133,7 @@ export default function Signup() {
           className="w-full border border-slate-300 rounded-xl px-4 py-2.5 text-sm focus:outline-none focus:ring-2 focus:ring-emerald-500" />
 
         {role === 'DIRECTOR' && (
-          <input required value={schoolName} onChange={(e) => setSchoolName(e.target.value)} placeholder={School name"
+          <input required value={schoolName} onChange={(e) => setSchoolName(e.target.value)} placeholder="School name"
             className="w-full border border-slate-300 rounded-xl px-4 py-2.5 text-sm focus:outline-none focus:ring-2 focus:ring-emerald-500" />
         )}
 

@@ -3,6 +3,7 @@ import { useNavigate, Link } from 'react-router-dom';
 import { signInWithEmailAndPassword } from 'firebase/auth';
 import { auth } from '../firebase';
 import { useAuth } from '../context/AuthContext';
+import PasswordInput from '../components/PasswordInput';
 
 export default function Login() {
   const { profile, googleSignIn } = useAuth();
@@ -34,8 +35,7 @@ export default function Login() {
         {error && <p className="text-sm text-red-600">{error}</p>}
         <input type="email" required value={email} onChange={(e) => setEmail(e.target.value)} placeholder="Email"
           className="w-full border border-slate-300 rounded-xl px-4 py-2.5 text-sm focus:outline-none focus:ring-2 focus:ring-emerald-500" />
-        <input type="password" required value={password} onChange={(e) => setPassword(e.target.value)} placeholder="Password"
-          className="w-full border border-slate-300 rounded-xl px-4 py-2.5 text-sm focus:outline-none focus:ring-2 focus:ring-emerald-500" />
+        <PasswordInput required value={password} onChange={(e) => setPassword(e.target.value)} placeholder="Password" />
         <div className="text-right -mt-1">
           <Link className="text-xs text-emerald-600 font-semibold hover:underline" to="/forgot-password">Forgot password?</Link>
         </div>

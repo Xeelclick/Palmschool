@@ -5,6 +5,7 @@ import { collection, query, where, getDocs, getDoc, doc } from 'firebase/firesto
 import { auth, db } from '../firebase';
 import { useAuth } from '../context/AuthContext';
 import { School } from '../types';
+import PasswordInput from '../components/PasswordInput';
 
 /** Redeems a parent invite link and creates the parent account. */
 export default function ParentJoin() {
@@ -102,7 +103,7 @@ export default function ParentJoin() {
 
         <input name="name" required placeholder="Your full name" className="w-full border border-slate-300 rounded-xl px-4 py-2.5 text-sm" />
         <input name="email" type="email" required placeholder="Email (must match child's record)" className="w-full border border-slate-300 rounded-xl px-4 py-2.5 text-sm" />
-        <input name="password" type="password" required minLength={6} placeholder="Create password (min 6)" className="w-full border border-slate-300 rounded-xl px-4 py-2.5 text-sm" />
+        <PasswordInput name="password" required minLength={6} placeholder="Create password (min 6)" />
         <input name="phone" placeholder="Phone (optional)" className="w-full border border-slate-300 rounded-xl px-4 py-2.5 text-sm" />
 
         <button disabled={busy} className="w-full bg-emerald-600 hover:bg-emerald-500 disabled:opacity-50 text-white font-bold py-3 rounded-xl text-sm">

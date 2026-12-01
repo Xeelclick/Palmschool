@@ -6,3 +6,6 @@ coverage/
 *.log
 .env*
 !.env.example
+
+# old prototype clone (keep out)
+school-manager-full/

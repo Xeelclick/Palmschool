@@ -128,7 +128,7 @@ export default function Home() {
               ['💰', 'Fees & subscriptions', 'Track school fees and paid student capacity per term.'],
               ['🤝', 'Partner commissions', 'Referrals earn a guaranteed 15% commission on subscriptions.'],
               ['📨', 'Automated emails', 'Verification, welcome, and approval notifications via email.'],
-              ['👨‍👩‍👧', 'Parent portal', 'Parents see their child's performance and download results.'],
+              ['👨‍👩‍👧', 'Parent portal', "Parents see their child's performance and download results."],
               ['🛡️', 'Secure & role-based', 'Super Admin approval workflows and role-based access control.'],
             ].map(([icon, title, desc]) => (
               <div key={title} className="bg-slate-900 border border-slate-800 rounded-2xl p-6">

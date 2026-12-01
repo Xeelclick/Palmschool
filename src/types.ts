@@ -24,6 +24,11 @@ export interface UserProfile {
   assignedFormClassId?: string;
   assignedClassName?: string;
   assignedSubjects?: { subject: string; classId: string }[];
+  // profile / admin fields
+  title?: string;
+  courseOfStudy?: string;
+  bio?: string;
+  profilePicture?: string; // base64 data URL of the user's photo
   createdAt?: string;
 }
 

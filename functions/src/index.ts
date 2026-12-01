@@ -149,3 +149,61 @@ export const onSubscriptionApproved = onDocumentUpdated('subscriptions/{subscrip
     }
   }
 });
+
+
+/* ---------------------------------------------------------------- */
+/* 4. Super Admin creates another Super Admin (callable)              */
+/* ---------------------------------------------------------------- */
+export const adminCreateUser = onCall(async (request) => {
+  const callerUid = request.auth?.uid;
+  if (!callerUid) throw new HttpsError('unauthenticated', 'Sign in required.');
+
+  const callerSnap = await db.collection('users').doc(callerUid).get();
+  const callerData = callerSnap.exists ? callerSnap.data() : null;
+  if (!callerData || callerData.role !== 'SUPER_ADMIN') {
+    throw new HttpsError('permission-denied', 'Only a Super Admin can add administrators.');
+  }
+
+  const { email, password, name, title, courseOfStudy, bio, profilePicture } = request.data || {};
+  if (!email || !password || !name) {
+    throw new HttpsError('invalid-argument', 'Name, email and password are required.');
+  }
+  if (String(password).length < 6) {
+    throw new HttpsError('invalid-argument', 'Password must be at least 6 characters.');
+  }
+
+  const auth = getAuth();
+  let authUid = '';
+  try {
+    const created = await auth.createUser({ email, password, displayName: name });
+    authUid = created.uid;
+  } catch (err: any) {
+    if (err && err.code === 'auth/email-already-exists') {
+      const existing = await auth.getUserByEmail(email);
+      authUid = existing.uid;
+      await auth.updateUser(authUid, { displayName: name, password });
+    } else {
+      throw new HttpsError('internal', 'Could not create user: ' + ((err && err.message) || ''));
+    }
+  }
+
+  await db.collection('users').doc(authUid).set({
+    uid: authUid,
+    name,
+    email,
+    role: 'SUPER_ADMIN',
+    status: 'APPROVED',
+    title: title || '',
+    courseOfStudy: courseOfStudy || '',
+    bio: bio || '',
+    profilePicture: profilePicture || '',
+    schoolName: '',
+    schoolCode: '',
+    schoolId: '',
+    referredBy: '',
+    referralCode: '',
+    createdAt: FieldValue.serverTimestamp(),
+  }, { merge: true });
+
+  return { ok: true, uid: authUid };
+});

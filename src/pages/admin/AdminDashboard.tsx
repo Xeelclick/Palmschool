@@ -1,20 +1,64 @@
 import { useEffect, useState } from 'react';
 import { useSearchParams } from 'react-router-dom';
-import { collection, onSnapshot, query, where, doc, updateDoc } from 'firebase/firestore';
-import { db } from '../../firebase';
+import { collection, onSnapshot, query, where, doc, updateDoc, getDocs, serverTimestamp, setDoc } from 'firebase/firestore';
+import { httpsCallable } from 'firebase/functions';
+import { db, functions } from '../../firebase';
 import Layout from '../../components/Layout';
 import { UserProfile, Commission, School, Subscription } from '../../types';
 import { formatNaira } from '../../lib/fee';
+import { fileToDataUrl } from '../../lib/image';
+import { useAuth } from '../../context/AuthContext';
+
+const adminCreateUserFn = httpsCallable(functions, 'adminCreateUser');
+
+type Tab = 'overview' | 'approvals' | 'partners' | 'subscriptions' | 'schools' | 'administrators' | 'profile';
+
+interface Drill {
+  classes: { id: string; name: string; [k: string]: any }[];
+  students: { id: string; fullName: string; className: string; [k: string]: any }[];
+  loading: boolean;
+}
 
 export default function AdminDashboard() {
   const [params, setParams] = useSearchParams();
-  const tab = params.get('tab') || 'approvals';
+  const tab = (params.get('tab') || 'overview') as Tab;
+
+  const { user, profile } = useAuth();
 
   const [pendingUsers, setPendingUsers] = useState<UserProfile[]>([]);
   const [partners, setPartners] = useState<UserProfile[]>([]);
   const [commissions, setCommissions] = useState<Commission[]>([]);
   const [schools, setSchools] = useState<School[]>([]);
   const [subs, setSubs] = useState<Subscription[]>([]);
+  const [admins, setAdmins] = useState<UserProfile[]>([]);
+
+  // overview stats
+  const [roleCounts, setRoleCounts] = useState<Record<string, number>>({});
+  const [totalStudents, setTotalStudents] = useState(0);
+  const [drill, setDrill] = useState<Record<string, Drill>>({});
+
+  // administrators form
+  const [adminForm, setAdminForm] = useState({ name: '', email: '', password: '', confirm: '', title: '', courseOfStudy: '', bio: '' });
+  const [adminPic, setAdminPic] = useState('');
+  const [adminBusy, setAdminBusy] = useState(false);
+  const [adminMsg, setAdminMsg] = useState<{ ok: boolean; text: string } | null>(null);
+
+  // profile form
+  const [prof, setProf] = useState({ name: '', title: '', courseOfStudy: '', bio: '' });
+  const [profPic, setProfPic] = useState('');
+  const [profBusy, setProfBusy] = useState(false);
+  const [profMsg, setProfMsg] = useState<{ ok: boolean; text: string } | null>(null);
+
+  useEffect(() => {
+    if (!profile) return;
+    setProf({
+      name: profile.name || '',
+      title: profile.title || '',
+      courseOfStudy: profile.courseOfStudy || '',
+      bio: profile.bio || '',
+    });
+    setProfPic(profile.profilePicture || '');
+  }, [profile]);
 
   useEffect(() => {
     const q = query(collection(db, 'users'), where('status', '==', 'PENDING'));
@@ -42,8 +86,24 @@ export default function AdminDashboard() {
       setSubs(snap.docs.map((d) => ({ id: d.id, ...d.data() } as Subscription))));
   }, []);
 
+  useEffect(() => {
+    const q = query(collection(db, 'users'), where('role', '==', 'SUPER_ADMIN'));
+    return onSnapshot(q, (snap) => setAdmins(snap.docs.map((d) => ({ uid: d.id, ...d.data() } as UserProfile))));
+  }, []);
+
+  useEffect(() => {
+    let unsubs: (() => void)[] = [];
+    ['DIRECTOR', 'TEACHER', 'PARENT', 'PARTNER'].forEach((role) => {
+      const q = query(collection(db, 'users'), where('role', '==', role));
+      const u = onSnapshot(q, (snap) => setRoleCounts((prev) => ({ ...prev, [role]: snap.size })));
+      unsubs.push(u);
+    });
+    getDocs(collection(db, 'students')).then((snap) => setTotalStudents(snap.size)).catch(() => {});
+    return () => unsubs.forEach((u) => u());
+  }, []);
+
   const approveUser = async (uid: string) => {
-    await updateDoc(doc(db, 'users', uid), { status: 'APPROVED' }); // triggers welcome email function
+    await updateDoc(doc(db, 'users', uid), { status: 'APPROVED' });
   };
 
   const approveSubscription = async (id: string, s: Subscription) => {
@@ -52,7 +112,7 @@ export default function AdminDashboard() {
       amountPaid: s.amountDue,
       paidAt: new Date().toISOString(),
       approvedBy: 'admin',
-    }); // triggers onSubscriptionApproved → grants director full access + commission
+    });
   };
 
   const markCommissionPaid = async (id: string) => {
@@ -64,18 +124,172 @@ export default function AdminDashboard() {
 
   const schoolName = (id?: string) => schools.find((s) => s.id === id)?.name || '—';
 
+  const toggleDrill = async (schoolId: string) => {
+    const current = drill[schoolId];
+    if (current) {
+      setDrill((d) => { const n = { ...d }; delete n[schoolId]; return n; });
+      return;
+    }
+    setDrill((d) => ({ ...d, [schoolId]: { classes: [], students: [], loading: true } }));
+    try {
+      const [clsSnap, stdSnap] = await Promise.all([
+        getDocs(query(collection(db, 'classes'), where('schoolId', '==', schoolId))),
+        getDocs(query(collection(db, 'students'), where('schoolId', '==', schoolId))),
+      ]);
+      const classes = clsSnap.docs.map((d) => ({ id: d.id, ...(d.data() as object) }));
+      const students = stdSnap.docs.map((d) => ({ id: d.id, ...(d.data() as object) }));
+      setDrill((d) => ({ ...d, [schoolId]: { classes, students, loading: false } }));
+    } catch {
+      setDrill((d) => ({ ...d, [schoolId]: { classes: [], students: [], loading: false } }));
+    }
+  };
+
+  const onAdminPic = async (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    if (file) setAdminPic(await fileToDataUrl(file));
+  };
+
+  const createAdmin = async () => {
+    setAdminMsg(null);
+    if (!adminForm.name || !adminForm.email || !adminForm.password) {
+      setAdminMsg({ ok: false, text: 'Name, email and password are required.' });
+      return;
+    }
+    if (adminForm.password !== adminForm.confirm) {
+      setAdminMsg({ ok: false, text: 'Passwords do not match.' });
+      return;
+    }
+    setAdminBusy(true);
+    try {
+      const res = await adminCreateUserFn({
+        name: adminForm.name,
+        email: adminForm.email.trim().toLowerCase(),
+        password: adminForm.password,
+        title: adminForm.title,
+        courseOfStudy: adminForm.courseOfStudy,
+        bio: adminForm.bio,
+        profilePicture: adminPic,
+      });
+      const r = res.data as any;
+      setAdminMsg({ ok: true, text: `Administrator created successfully (${r.email}). They can now sign in.` });
+      setAdminForm({ name: '', email: '', password: '', confirm: '', title: '', courseOfStudy: '', bio: '' });
+      setAdminPic('');
+    } catch (err: any) {
+      setAdminMsg({ ok: false, text: err?.message || 'Failed to create administrator.' });
+    } finally {
+      setAdminBusy(false);
+    }
+  };
+
+  const onProfPic = async (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    if (file) setProfPic(await fileToDataUrl(file));
+  };
+
+  const saveProfile = async () => {
+    if (!user) return;
+    setProfMsg(null);
+    setProfBusy(true);
+    try {
+      await setDoc(doc(db, 'users', user.uid), {
+        name: prof.name || profile?.name || '',
+        title: prof.title,
+        courseOfStudy: prof.courseOfStudy,
+        bio: prof.bio,
+        profilePicture: profPic,
+      }, { merge: true });
+      setProfMsg({ ok: true, text: 'Profile updated.' });
+    } catch {
+      setProfMsg({ ok: false, text: 'Could not save profile.' });
+    } finally {
+      setProfBusy(false);
+    }
+  };
+
+  const tabBtn = (t: Tab, label: string) => (
+    <button key={t} onClick={() => setParams({ tab: t })}
+      className={`px-3 py-2 rounded-xl text-sm font-bold whitespace-nowrap ${tab === t ? 'bg-slate-900 text-white' : 'bg-white border border-slate-300 text-slate-600'}`}>
+      {label}
+    </button>
+  );
+
+  const tabs: [Tab, string][] = [
+    ['overview', 'Overview'],
+    ['approvals', 'Approvals'],
+    ['partners', 'Partners'],
+    ['subscriptions', 'Payments'],
+    ['schools', 'Schools'],
+    ['administrators', 'Administrators'],
+    ['profile', 'My Profile'],
+  ];
+
   return (
     <Layout>
-      <h1 className="text-2xl font-extrabold mb-6">Super Admin Panel</h1>
-
-      <div className="flex gap-2 mb-6">
-        {['approvals', 'partners', 'subscriptions'].map((t) => (
-          <button key={t} onClick={() => setParams({ tab: t })}
-            className={`px-4 py-2 rounded-xl text-sm font-bold ${tab === t ? 'bg-slate-900 text-white' : 'bg-white border border-slate-300 text-slate-600'}`}>
-            {t === 'approvals' ? 'Approvals' : t === 'partners' ? 'Partners & Commissions' : 'Payments'}
-          </button>
-        ))}
+      <div className="flex items-center gap-3 mb-2">
+        <h1 className="text-2xl font-extrabold">Super Admin Panel</h1>
+        {profile?.profilePicture && (
+          <img src={profile.profilePicture} alt="Admin" className="w-10 h-10 rounded-full border border-slate-200 object-cover" />
+        )}
       </div>
+
+      <div className="flex gap-2 mb-6 flex-wrap">{tabs.map(([t, l]) => tabBtn(t, l))}</div>
+
+      {tab === 'overview' && (
+        <div className="space-y-6">
+          <div>
+            <h2 className="text-lg font-bold mb-3">Platform overview</h2>
+            <div className="grid grid-cols-2 md:grid-cols-4 gap-3">
+              {[
+                ['Schools', schools.length],
+                ['Directors', roleCounts['DIRECTOR'] || 0],
+                ['Teachers', roleCounts['TEACHER'] || 0],
+                ['Parents', roleCounts['PARENT'] || 0],
+                ['Partners', roleCounts['PARTNER'] || 0],
+                ['Students', totalStudents],
+                ['Pending approvals', pendingUsers.length],
+                ['Pending payments', subs.length],
+              ].map(([label, val]) => (
+                <div key={label as string} className="bg-white border border-slate-200 rounded-2xl p-4">
+                  <p className="text-3xl font-extrabold text-slate-900">{String(val)}</p>
+                  <p className="text-sm text-slate-500">{label}</p>
+                </div>
+              ))}
+            </div>
+          </div>
+
+          <div>
+            <h2 className="text-lg font-bold mb-3">Registered schools</h2>
+            {schools.length === 0 && <p className="text-slate-500 text-sm">No schools yet.</p>}
+            <div className="grid md:grid-cols-2 gap-3">
+              {schools.map((s) => (
+                <div key={s.id} className="bg-white border border-slate-200 rounded-2xl p-4">
+                  <p className="font-bold">{s.name}</p>
+                  <p className="text-sm text-slate-500">{s.code} • {s.directorName || '—'} • {s.status}</p>
+                  <button onClick={() => toggleDrill(s.id)} className="mt-2 text-xs font-bold text-slate-600 underline">
+                    {drill[s.id] ? 'Hide details' : 'View classes & students'}
+                  </button>
+                  {drill[s.id] && (
+                    <div className="mt-3 text-sm">
+                      {drill[s.id].loading ? <p className="text-slate-400">Loading…</p> : (
+                        <>
+                          <p className="font-semibold">Classes ({drill[s.id].classes.length})</p>
+                          <p className="text-slate-500">
+                            {drill[s.id].classes.map((c) => (c.name || c.className || 'Unnamed')).join(', ') || 'None'}
+                          </p>
+                          <p className="font-semibold mt-2">Students ({drill[s.id].students.length})</p>
+                          <p className="text-slate-500">
+                            {drill[s.id].students.map((st) => st.fullName).join(', ').slice(0, 200) || 'None'}
+                          </p>
+                        </>
+                      )}
+                    </div>
+                  )}
+                </div>
+              ))}
+            </div>
+          </div>
+        </div>
+      )}
 
       {tab === 'approvals' && (
         <div className="space-y-4">
@@ -164,6 +378,124 @@ export default function AdminDashboard() {
             </div>
           ))}
           {subs.length === 0 && <p className="text-slate-500 text-sm">No pending payments.</p>}
+        </div>
+      )}
+
+      {tab === 'schools' && (
+        <div className="space-y-4">
+          <h2 className="text-lg font-bold">All schools (structure view)</h2>
+          <p className="text-sm text-slate-500">Expand any school to see its classes and students — read-only, for overview & teaching purposes.</p>
+          {schools.length === 0 && <p className="text-slate-500 text-sm">No schools yet.</p>}
+          {schools.map((s) => (
+            <div key={s.id} className="bg-white border border-slate-200 rounded-2xl p-5">
+              <div className="flex flex-wrap items-center justify-between gap-3">
+                <div>
+                  <p className="font-bold text-lg">{s.name}</p>
+                  <p className="text-sm text-slate-500">Code: {s.code} • Director: {s.directorName || '—'} ({s.directorEmail || '—'})</p>
+                  <p className="text-sm text-slate-500">Status: {s.status} • Motto: {s.motto || '—'} • {s.state || ''} {s.lga || ''}</p>
+                </div>
+                <button onClick={() => toggleDrill(s.id)} className="px-4 py-2 bg-slate-900 text-white rounded-xl text-sm font-bold">
+                  {drill[s.id] ? 'Collapse' : 'View classes & students'}
+                </button>
+              </div>
+              {drill[s.id] && (
+                <div className="mt-4 grid md:grid-cols-2 gap-4">
+                  <div className="bg-slate-50 rounded-xl p-4">
+                    <p className="font-bold mb-2">Classes ({drill[s.id].classes.length})</p>
+                    {drill[s.id].loading ? <p className="text-slate-400 text-sm">Loading…</p> : (
+                      <ul className="space-y-1 text-sm text-slate-600">
+                        {drill[s.id].classes.map((c) => (
+                          <li key={c.id}>• {c.name || c.className || 'Unnamed'}</li>
+                        ))}
+                        {drill[s.id].classes.length === 0 && <li className="text-slate-400">No classes.</li>}
+                      </ul>
+                    )}
+                  </div>
+                  <div className="bg-slate-50 rounded-xl p-4">
+                    <p className="font-bold mb-2">Students ({drill[s.id].students.length})</p>
+                    {drill[s.id].loading ? <p className="text-slate-400 text-sm">Loading…</p> : (
+                      <ul className="space-y-1 text-sm text-slate-600 max-h-60 overflow-auto">
+                        {drill[s.id].students.map((st) => (
+                          <li key={st.id}>• {st.fullName} — {st.admissionNumber || 'no adm no'}</li>
+                        ))}
+                        {drill[s.id].students.length === 0 && <li className="text-slate-400">No students.</li>}
+                      </ul>
+                    )}
+                  </div>
+                </div>
+              )}
+            </div>
+          ))}
+        </div>
+      )}
+
+      {tab === 'administrators' && (
+        <div className="space-y-6 max-w-xl">
+          <div className="bg-white border border-slate-200 rounded-2xl p-6 space-y-4">
+            <h2 className="text-lg font-bold">Add a new administrator (Super Admin)</h2>
+            <p className="text-sm text-slate-500">This creates a real login account that can access this admin panel.</p>
+            <div className="flex items-center gap-4">
+              {adminPic
+                ? <img src={adminPic} alt="Admin" className="w-16 h-16 rounded-full object-cover border border-slate-200" />
+                : <div className="w-16 h-16 rounded-full bg-slate-100 border border-dashed border-slate-300 flex items-center justify-center text-slate-400 text-xs text-center px-1">No photo</div>}
+              <label className="inline-block px-4 py-2 bg-slate-900 text-white rounded-xl text-sm font-bold cursor-pointer">
+                Upload photo
+                <input type="file" accept="image/*" className="hidden" onChange={onAdminPic} />
+              </label>
+            </div>
+            <input value={adminForm.name} onChange={(e) => setAdminForm({ ...adminForm, name: e.target.value })} placeholder="Full name" className="w-full border border-slate-300 rounded-xl px-3 py-2 text-sm" />
+            <input value={adminForm.email} onChange={(e) => setAdminForm({ ...adminForm, email: e.target.value })} placeholder="Email (login)" className="w-full border border-slate-300 rounded-xl px-3 py-2 text-sm" />
+            <input type="password" value={adminForm.password} onChange={(e) => setAdminForm({ ...adminForm, password: e.target.value })} placeholder="Password (min 6 chars)" className="w-full border border-slate-300 rounded-xl px-3 py-2 text-sm" />
+            <input type="password" value={adminForm.confirm} onChange={(e) => setAdminForm({ ...adminForm, confirm: e.target.value })} placeholder="Confirm password" className="w-full border border-slate-300 rounded-xl px-3 py-2 text-sm" />
+            <input value={adminForm.title} onChange={(e) => setAdminForm({ ...adminForm, title: e.target.value })} placeholder="Title (e.g. Admin, Director of Studies)" className="w-full border border-slate-300 rounded-xl px-3 py-2 text-sm" />
+            <input value={adminForm.courseOfStudy} onChange={(e) => setAdminForm({ ...adminForm, courseOfStudy: e.target.value })} placeholder="Course of study / discipline" className="w-full border border-slate-300 rounded-xl px-3 py-2 text-sm" />
+            <textarea value={adminForm.bio} onChange={(e) => setAdminForm({ ...adminForm, bio: e.target.value })} placeholder="Short bio (optional)" rows={3} className="w-full border border-slate-300 rounded-xl px-3 py-2 text-sm" />
+            <button onClick={createAdmin} disabled={adminBusy} className="w-full bg-emerald-600 hover:bg-emerald-500 text-white rounded-xl py-2.5 text-sm font-bold disabled:opacity-40">
+              {adminBusy ? 'Creating…' : 'Create administrator'}
+            </button>
+            {adminMsg && <p className={`text-sm ${adminMsg.ok ? 'text-emerald-700' : 'text-red-600'}`}>{adminMsg.text}</p>}
+          </div>
+
+          <div className="bg-white border border-slate-200 rounded-2xl p-6">
+            <h2 className="text-lg font-bold mb-3">Current administrators</h2>
+            <div className="space-y-3">
+              {admins.map((a) => (
+                <div key={a.uid} className="flex items-center gap-3">
+                  {a.profilePicture
+                    ? <img src={a.profilePicture} alt="" className="w-10 h-10 rounded-full object-cover" />
+                    : <div className="w-10 h-10 rounded-full bg-slate-100 flex items-center justify-center text-slate-400">•</div>}
+                  <div>
+                    <p className="font-semibold text-sm">{a.name} {a.uid === user?.uid ? '(you)' : ''}</p>
+                    <p className="text-xs text-slate-500">{a.email} {a.courseOfStudy ? '• ' + a.courseOfStudy : ''}</p>
+                  </div>
+                </div>
+              ))}
+              {admins.length === 0 && <p className="text-sm text-slate-500">No administrators found.</p>}
+            </div>
+          </div>
+        </div>
+      )}
+
+      {tab === 'profile' && (
+        <div className="bg-white border border-slate-200 rounded-2xl p-6 max-w-xl space-y-4">
+          <h2 className="text-lg font-bold">My profile</h2>
+          <div className="flex items-center gap-4">
+            {profPic
+              ? <img src={profPic} alt="Me" className="w-20 h-20 rounded-full object-cover border border-slate-200" />
+              : <div className="w-20 h-20 rounded-full bg-slate-100 border border-dashed border-slate-300 flex items-center justify-center text-slate-400 text-xs text-center px-1">No photo</div>}
+            <label className="inline-block px-4 py-2 bg-slate-900 text-white rounded-xl text-sm font-bold cursor-pointer">
+              Upload profile picture
+              <input type="file" accept="image/*" className="hidden" onChange={onProfPic} />
+            </label>
+          </div>
+          <input value={prof.name} onChange={(e) => setProf({ ...prof, name: e.target.value })} placeholder="Full name" className="w-full border border-slate-300 rounded-xl px-3 py-2 text-sm" />
+          <input value={prof.title} onChange={(e) => setProf({ ...prof, title: e.target.value })} placeholder="Title (e.g. Website Admin)" className="w-full border border-slate-300 rounded-xl px-3 py-2 text-sm" />
+          <input value={prof.courseOfStudy} onChange={(e) => setProf({ ...prof, courseOfStudy: e.target.value })} placeholder="Course of study" className="w-full border border-slate-300 rounded-xl px-3 py-2 text-sm" />
+          <textarea value={prof.bio} onChange={(e) => setProf({ ...prof, bio: e.target.value })} placeholder="Short bio" rows={3} className="w-full border border-slate-300 rounded-xl px-3 py-2 text-sm" />
+          <button onClick={saveProfile} disabled={profBusy} className="w-full bg-emerald-600 hover:bg-emerald-500 text-white rounded-xl py-2.5 text-sm font-bold disabled:opacity-40">
+            {profBusy ? 'Saving…' : 'Save profile'}
+          </button>
+          {profMsg && <p className={`text-sm ${profMsg.ok ? 'text-emerald-700' : 'text-red-600'}`}>{profMsg.text}</p>}
         </div>
       )}
     </Layout>

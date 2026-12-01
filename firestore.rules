@@ -89,7 +89,7 @@ service cloud.firestore {
 
     // Classes: teachers/directors of the school manage them; members read.
     match /classes/{classId} {
-      allow read: if signedIn() && isSchoolMember(resource.data.schoolId);
+      allow read: if signedIn() && (isSchoolMember(resource.data.schoolId) || isSuperAdmin());
       allow write: if isSchoolAdmin(resource.data.schoolId);
     }
 

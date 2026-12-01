@@ -36,6 +36,9 @@ export default function Login() {
           className="w-full border border-slate-300 rounded-xl px-4 py-2.5 text-sm focus:outline-none focus:ring-2 focus:ring-emerald-500" />
         <input type="password" required value={password} onChange={(e) => setPassword(e.target.value)} placeholder="Password"
           className="w-full border border-slate-300 rounded-xl px-4 py-2.5 text-sm focus:outline-none focus:ring-2 focus:ring-emerald-500" />
+        <div className="text-right -mt-1">
+          <Link className="text-xs text-emerald-600 font-semibold hover:underline" to="/forgot-password">Forgot password?</Link>
+        </div>
         <button disabled={loading} className="w-full bg-emerald-600 hover:bg-emerald-500 disabled:opacity-50 text-white font-bold py-3 rounded-xl text-sm">
           {loading ? 'Signing in…' : 'Log in'}
         </button>

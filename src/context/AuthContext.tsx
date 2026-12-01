@@ -23,6 +23,7 @@ interface AuthContextValue {
   }) => Promise<void>;
   googleSignIn: () => Promise<void>;
   completeProfile: (opts: { role: Role; schoolName?: string; referredBy?: string; schoolId?: string; schoolCode?: string }) => Promise<void>;
+  claimSuperAdmin: () => Promise<void>;
 }
 
 const AuthContext = createContext<AuthContextValue>({} as AuthContextValue);
@@ -118,10 +119,32 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     });
   };
 
+  // Promote the signed-in account to Super Admin. Only allowed when the
+  // account's email matches the designated admin email (checked in the UI);
+  // Firestore rules only let a user write their own profile, so this can't be
+  // used to change anyone else's role.
+  const claimSuperAdmin = async () => {
+    if (!user) throw new Error('Not signed in.');
+    await setDoc(doc(db, 'users', user.uid), {
+      uid: user.uid,
+      name: profile?.name || user.displayName || user.email?.split('@')[0] || 'Admin',
+      email: user.email || '',
+      phone: profile?.phone || '',
+      role: 'SUPER_ADMIN' as Role,
+      status: 'APPROVED' as UserStatus,
+      schoolName: profile?.schoolName || '',
+      schoolCode: profile?.schoolCode || '',
+      schoolId: profile?.schoolId || '',
+      referredBy: profile?.referredBy || '',
+      referralCode: profile?.referralCode || '',
+      createdAt: profile?.createdAt || serverTimestamp(),
+    });
+  };
+
   const needsProfile = Boolean(user) && !profile && !loading;
 
   return (
-    <AuthContext.Provider value={{ user, profile, loading, needsProfile, createUser, googleSignIn, completeProfile }}>
+    <AuthContext.Provider value={{ user, profile, loading, needsProfile, createUser, googleSignIn, completeProfile, claimSuperAdmin }}>
       {children}
     </AuthContext.Provider>
   );

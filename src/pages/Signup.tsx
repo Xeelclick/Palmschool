@@ -5,22 +5,33 @@ import { addDoc, collection, serverTimestamp, doc, updateDoc } from 'firebase/fi
 import { auth, db } from '../firebase';
 import { useAuth } from '../context/AuthContext';
 import { getReferralCode } from '../lib/referral';
+import { query, where, getDocs } from 'firebase/firestore';
 
 function makeCode(prefix: string) {
   const tail = Math.random().toString(36).slice(2, 8).toUpperCase();
   return `${prefix}-${tail}`;
 }
 
+type SignupRole = 'DIRECTOR' | 'TEACHER' | 'PARENT' | 'PARTNER';
+
+const ROLE_OPTIONS: { role: SignupRole; icon: string; label: string; hint: string }[] = [
+  { role: 'DIRECTOR', icon: '🏫', label: 'School Director', hint: 'Start & run a school' },
+  { role: 'TEACHER', icon: '👩‍🏫', label: 'Staff / Teacher', hint: 'Join a school as staff' },
+  { role: 'PARENT', icon: '👨‍👩‍👧', label: 'Parent', hint: 'Track your child' },
+  { role: 'PARTNER', icon: '💼', label: 'Partner', hint: 'Earn 15% commission' },
+];
+
 export default function Signup() {
   const navigate = useNavigate();
   const { createUser } = useAuth();
 
-  const [role, setRole] = useState<'DIRECTOR' | 'PARTNER'>('DIRECTOR');
+  const [role, setRole] = useState<SignupRole>('DIRECTOR');
   const [name, setName] = useState('');
   const [email, setEmail] = useState('');
   const [phone, setPhone] = useState('');
   const [password, setPassword] = useState('');
   const [schoolName, setSchoolName] = useState('');
+  const [schoolCode, setSchoolCode] = useState('');
   const [error, setError] = useState('');
   const [busy, setBusy] = useState(false);
   const [success, setSuccess] = useState('');
@@ -32,19 +43,15 @@ export default function Signup() {
     setError('');
     setBusy(true);
     try {
-      // Only partners generate their own referral code; the URL ref stays the
-      // referring partner's code for the director.
-      const partnerCode = role === 'PARTNER' ? makeCode('PW') : '';
       let schoolId = '';
-      let schoolCode = '';
+      let createdSchoolCode = '';
 
       if (role === 'DIRECTOR') {
         if (!schoolName.trim()) throw new Error('Enter your school name.');
-        // Create the school (pending approval) and give it an invite token.
-        schoolCode = makeCode('SCH').slice(4);
+        createdSchoolCode = makeCode('SCH').slice(4);
         const schoolRef = await addDoc(collection(db, 'schools'), {
           name: schoolName.trim(),
-          code: schoolCode,
+          code: createdSchoolCode,
           status: 'PENDING',
           inviteToken: makeCode('SCH'),
           studentCount: 0,
@@ -53,17 +60,28 @@ export default function Signup() {
         schoolId = schoolRef.id;
       }
 
+      if (role === 'TEACHER' && schoolCode.trim()) {
+        // Resolve the school by code so staff link to the right school.
+        const q = query(collection(db, 'schools'), where('code', '==', schoolCode.trim()));
+        const snap = await getDocs(q);
+        if (!snap.empty) {
+          const d = snap.docs[0];
+          schoolId = d.id;
+        }
+      }
+
+      const partnerCode = role === 'PARTNER' ? makeCode('PW') : '';
+
       await createUser({
         email, password, name, phone,
         role,
         schoolName: role === 'DIRECTOR' ? schoolName.trim() : '',
-        schoolCode: role === 'DIRECTOR' ? schoolCode : '',
+        schoolCode: role === 'DIRECTOR' ? createdSchoolCode : role === 'TEACHER' ? schoolCode.trim() : '',
+        schoolId,
         referredBy: referralCode || '',
         referralCode: partnerCode,
-        schoolId,
       });
 
-      // Link the director to the school record (needed for approval grants).
       if (role === 'DIRECTOR' && schoolId && auth.currentUser) {
         await updateDoc(doc(db, 'schools', schoolId), {
           directorId: auth.currentUser.uid,
@@ -72,7 +90,6 @@ export default function Signup() {
         });
       }
 
-      // Auto-send verification email.
       await sendEmailVerification(auth.currentUser!);
 
       setSuccess('Account created! A verification link has been sent to your email.');
@@ -89,7 +106,7 @@ export default function Signup() {
       <form onSubmit={submit} className="bg-white rounded-2xl shadow-sm border border-slate-200 p-8 w-full max-w-md space-y-4">
         <div>
           <h1 className="text-2xl font-extrabold">Create an account</h1>
-          <p className="text-sm text-slate-500">Choose your role. You'll need email verification + admin approval.</p>
+          <p className="text-sm text-slate-500">Choose how you'll use School Manager.</p>
         </div>
 
         {referralCode && (
@@ -99,14 +116,14 @@ export default function Signup() {
         )}
 
         <div className="grid grid-cols-2 gap-3">
-          <button type="button" onClick={() => setRole('DIRECTOR')}
-            className={`border rounded-xl px-3 py-3 text-sm font-bold ${role === 'DIRECTOR' ? 'border-emerald-600 bg-emerald-50 text-emerald-700' : 'border-slate-300 text-slate-500'}`}>
-            🏫 School Director
-          </button>
-          <button type="button" onClick={() => setRole('PARTNER')}
-            className={`border rounded-xl px-3 py-3 text-sm font-bold ${role === 'PARTNER' ? 'border-emerald-600 bg-emerald-50 text-emerald-700' : 'border-slate-300 text-slate-500'}`}>
-            💼 Partner (earn 15%)
-          </button>
+          {ROLE_OPTIONS.map((opt) => (
+            <button key={opt.role} type="button" onClick={() => setRole(opt.role)}
+              className={`border rounded-xl px-3 py-3 text-left text-sm font-bold transition ${role === opt.role ? 'border-emerald-600 bg-emerald-50 text-emerald-700' : 'border-slate-300 text-slate-500 hover:border-slate-400'}`}>
+              <div className="text-lg">{opt.icon}</div>
+              <div>{opt.label}</div>
+              <div className="text-[11px] font-normal text-slate-400">{opt.hint}</div>
+            </button>
+          ))}
         </div>
 
         {error && <p className="text-sm text-red-600">{error}</p>}
@@ -114,10 +131,17 @@ export default function Signup() {
 
         <input required value={name} onChange={(e) => setName(e.target.value)} placeholder="Full name"
           className="w-full border border-slate-300 rounded-xl px-4 py-2.5 text-sm focus:outline-none focus:ring-2 focus:ring-emerald-500" />
+
         {role === 'DIRECTOR' && (
-          <input required value={schoolName} onChange={(e) => setSchoolName(e.target.value)} placeholder="School name"
+          <input required value={schoolName} onChange={(e) => setSchoolName(e.target.value)} placeholder={School name"
             className="w-full border border-slate-300 rounded-xl px-4 py-2.5 text-sm focus:outline-none focus:ring-2 focus:ring-emerald-500" />
         )}
+
+        {role === 'TEACHER' && (
+          <input value={schoolCode} onChange={(e) => setSchoolCode(e.target.value)} placeholder="School code (optional — ask your director)"
+            className="w-full border border-slate-300 rounded-xl px-4 py-2.5 text-sm focus:outline-none focus:ring-2 focus:ring-emerald-500" />
+        )}
+
         <input required type="email" value={email} onChange={(e) => setEmail(e.target.value)} placeholder="Email"
           className="w-full border border-slate-300 rounded-xl px-4 py-2.5 text-sm focus:outline-none focus:ring-2 focus:ring-emerald-500" />
         <input value={phone} onChange={(e) => setPhone(e.target.value)} placeholder="Phone (optional)"

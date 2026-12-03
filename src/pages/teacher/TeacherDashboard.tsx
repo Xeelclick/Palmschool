@@ -13,7 +13,6 @@ export default function TeacherDashboard() {
   const [classes, setClasses] = useState<ClassRow[]>([]);
   const [students, setStudents] = useState<StudentRow[]>([]);
   const [selectedClass, setSelectedClass] = useState('');
-  const adAdmissionNumber = school ? `ADM-${school.code || 'SCH'}-${String((school.studentCount || 0) + 1).padStart(4, '0')}` : '';
   const [subject, setSubject] = useState('Mathematics');
   const [today, setToday] = useState(new Date().toISOString().slice(0, 10));
   const [attendance, setAttendance] = useState<Record<string, string>>({});
@@ -24,6 +23,7 @@ export default function TeacherDashboard() {
   const assignedClassId = profile?.assignedFormClassId || '';
 
   const [school, setSchool] = useState<School | null>(null);
+  const adAdmissionNumber = school ? `ADM-${school.code || 'SCH'}-${String((school.studentCount || 0) + 1).padStart(4, '0')}` : '';
   const [regMsg, setRegMsg] = useState('');
   const [regErr, setRegErr] = useState('');
 

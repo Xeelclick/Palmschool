@@ -36,7 +36,7 @@ service cloud.firestore {
       return signedIn()
         && schoolId != null
         && userSchoolId(request.auth.uid) == schoolId
-        && userRole(request.auth.uid) in ['SUPER_ADMIN', 'DIRECTOR', 'TEACHER'];
+        && userRole(request.auth.uid) in ['SUPER_ADMIN', 'DIRECTOR', 'TEACHER', 'FORM_MASTER', 'EXAM_OFFICER', 'ADMIN_OFFICER'];
     }
 
     // Is the requester the director of this school?
@@ -116,9 +116,48 @@ service cloud.firestore {
       allow write: if isSchoolMember(resource.data.schoolId);
     }
 
-    // Attendance: roll call by teachers/directors.
+    // Attendance: roll call by teachers/form masters/directors.
     match /attendance/{attendanceId} {
       allow read: if signedIn() && (isSchoolMember(resource.data.schoolId) || isSuperAdmin());
+      allow write: if isSchoolMember(resource.data.schoolId);
+    }
+
+    // Subjects: school members read; director manages.
+    match /subjects/{subjectId} {
+      allow read: if signedIn() && (isSchoolMember(resource.data.schoolId) || isSuperAdmin());
+      allow write: if isSchoolAdmin(resource.data.schoolId);
+    }
+
+    // Fee records: school members/directors and the student's parent read; director/staff write.
+    match /feeRecords/{feeId} {
+      allow read: if signedIn() && (
+        isSchoolMember(resource.data.schoolId)
+        || isSuperAdmin()
+        || isParentOf(resource.data.studentId)
+      );
+      allow write: if isSchoolMember(resource.data.schoolId);
+    }
+
+    // Payment evidence: any signed-in user may submit; parents may read their own;
+    // director/super admin may review (update status).
+    match /paymentEvidences/{evidenceId} {
+      allow create: if signedIn();
+      allow read: if signedIn() && (
+        isSchoolMember(resource.data.schoolId)
+        || isSuperAdmin()
+        || resource.data.parentEmail == request.auth.token.email
+      );
+      allow update: if isSchoolAdmin(resource.data.schoolId);
+      allow delete: if false;
+    }
+
+    // Psychomotor ratings: form masters/teachers/directors write; members/parents read.
+    match /psychomotor/{psychId} {
+      allow read: if signedIn() && (
+        isSchoolMember(resource.data.schoolId)
+        || isSuperAdmin()
+        || isParentOf(resource.data.studentId)
+      );
       allow write: if isSchoolMember(resource.data.schoolId);
     }
 
@@ -159,6 +198,13 @@ service cloud.firestore {
       allow read: if true;
       allow create: if signedIn() && isSchoolAdmin(request.resource.data.schoolId);
       allow update, delete: if false;
+    }
+
+    // Global platform settings (e.g. portal maintenance lock). Public read so
+    // landing page can show maintenance; only Super Admin writes.
+    match /settings/{settingId} {
+      allow read: if true;
+      allow write: if isSuperAdmin();
     }
 
     // Explicitly deny anything not matched above (safe default).

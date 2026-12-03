@@ -5,8 +5,12 @@ import { db } from '../../firebase';
 import { buildBulkReportPdf } from '../../lib/reportPdf';
 import Layout from '../../components/Layout';
 import FeeCalculator from '../../components/FeeCalculator';
+import AcademicTermsTab from '../../components/director/AcademicTermsTab';
+import SubjectsTab from '../../components/director/SubjectsTab';
+import FeesTab from '../../components/director/FeesTab';
 import { useAuth } from '../../context/AuthContext';
 import { School, UserProfile } from '../../types';
+import { NIGERIAN_STATES } from '../../lib/nigeria';
 
 export default function DirectorDashboard() {
   const { profile } = useAuth();
@@ -107,9 +111,23 @@ export default function DirectorDashboard() {
       className,
       admissionNumber,
       gender: String(fd.get('gender') || 'Female'),
+      dob: String(fd.get('dob') || ''),
+      stateOfOrigin: String(fd.get('stateOfOrigin') || ''),
+      lgaOfOrigin: String(fd.get('lgaOfOrigin') || ''),
       parentName: String(fd.get('parentName') || ''),
       parentEmail: String(fd.get('parentEmail') || '').trim().toLowerCase(),
       parentPhone: String(fd.get('parentPhone') || ''),
+      fatherName: String(fd.get('fatherName') || ''),
+      motherName: String(fd.get('motherName') || ''),
+      primaryGuardianName: String(fd.get('primaryGuardianName') || ''),
+      guardianRelationship: String(fd.get('guardianRelationship') || ''),
+      guardianPhone: String(fd.get('guardianPhone') || ''),
+      guardianWhatsapp: String(fd.get('guardianWhatsapp') || ''),
+      guardianEmail: String(fd.get('guardianEmail') || ''),
+      guardianOccupation: String(fd.get('guardianOccupation') || ''),
+      homeAddress: String(fd.get('homeAddress') || ''),
+      status: 'Active',
+      enrollmentDate: new Date().toISOString().slice(0, 10),
       createdAt: serverTimestamp(),
     });
     await updateDoc(doc(db, 'schools', schoolId), { studentCount: FieldValue.increment(1) });
@@ -199,7 +217,7 @@ export default function DirectorDashboard() {
       <p className="text-slate-500 text-sm mb-6">{school?.name || 'Loading school…'} • code {school?.code || '—'}</p>
 
       <div className="flex gap-2 mb-6 flex-wrap">
-        {['dashboard', 'staff', 'classes', 'students', 'parents', 'reports', 'settings', 'subscription'].map((t) => (
+        {['dashboard', 'staff', 'classes', 'subjects', 'students', 'parents', 'fees', 'terms', 'reports', 'settings', 'subscription'].map((t) => (
           <button key={t} onClick={() => setParams({ tab: t })}
             className={`px-4 py-2 rounded-xl text-sm font-bold ${tab === t ? 'bg-slate-900 text-white' : 'bg-white border border-slate-300 text-slate-600'}`}>
             {t}
@@ -303,12 +321,51 @@ export default function DirectorDashboard() {
                 <option value="Male">Male</option>
                 <option value="Female">Female</option>
               </select>
+              <input name="dob" type="date" placeholder="Date of birth"
+                className="w-full border border-slate-300 rounded-xl px-3 py-2 text-sm" />
+              <div className="grid grid-cols-2 gap-2">
+                <select name="stateOfOrigin" defaultValue="" className="w-full border border-slate-300 rounded-xl px-3 py-2 text-sm">
+                  <option value="" disabled>State of origin</option>
+                  {NIGERIAN_STATES.map((s) => <option key={s} value={s}>{s}</option>)}
+                </select>
+                <input name="lgaOfOrigin" placeholder="LGA of origin"
+                  className="w-full border border-slate-300 rounded-xl px-3 py-2 text-sm" />
+              </div>
               <input name="parentName" placeholder="Parent name (optional)"
                 className="w-full border border-slate-300 rounded-xl px-3 py-2 text-sm" />
               <input name="parentEmail" type="email" placeholder="Parent email (for portal access)"
                 className="w-full border border-slate-300 rounded-xl px-3 py-2 text-sm" />
               <input name="parentPhone" placeholder="Parent phone (optional)"
                 className="w-full border border-slate-300 rounded-xl px-3 py-2 text-sm" />
+              <div className="grid grid-cols-2 gap-2">
+                <input name="fatherName" placeholder="Father's name"
+                  className="w-full border border-slate-300 rounded-xl px-3 py-2 text-sm" />
+                <input name="motherName" placeholder="Mother's name"
+                  className="w-full border border-slate-300 rounded-xl px-3 py-2 text-sm" />
+              </div>
+              <div className="border-t border-slate-100 pt-2">
+                <p className="text-xs text-slate-500 mb-2 font-bold uppercase">Guardian / next of kin</p>
+                <div className="grid grid-cols-2 gap-2">
+                  <input name="primaryGuardianName" placeholder="Guardian name"
+                    className="w-full border border-slate-300 rounded-xl px-3 py-2 text-sm" />
+                  <select name="guardianRelationship" defaultValue="" className="w-full border border-slate-300 rounded-xl px-3 py-2 text-sm">
+                    <option value="" disabled>Relationship</option>
+                    <option>Father</option><option>Mother</option>
+                    <option>Grandparent</option><option>Uncle</option><option>Aunt</option>
+                    <option>Legal guardian</option>
+                  </select>
+                  <input name="guardianPhone" placeholder="Guardian phone"
+                    className="w-full border border-slate-300 rounded-xl px-3 py-2 text-sm" />
+                  <input name="guardianWhatsapp" placeholder="WhatsApp"
+                    className="w-full border border-slate-300 rounded-xl px-3 py-2 text-sm" />
+                  <input name="guardianEmail" type="email" placeholder="Guardian email"
+                    className="w-full border border-slate-300 rounded-xl px-3 py-2 text-sm" />
+                  <input name="guardianOccupation" placeholder="Guardian occupation"
+                    className="w-full border border-slate-300 rounded-xl px-3 py-2 text-sm" />
+                </div>
+                <textarea name="homeAddress" placeholder="Home address" rows={2}
+                  className="w-full border border-slate-300 rounded-xl px-3 py-2 text-sm mt-2" />
+              </div>
               <button className="w-full bg-slate-900 text-white rounded-xl py-2 text-sm font-bold">Add student</button>
             </form>
           </div>
@@ -330,6 +387,12 @@ export default function DirectorDashboard() {
           </div>
         </div>
       )}
+
+      {tab === 'subjects' && <SubjectsTab schoolId={schoolId} />}
+
+      {tab === 'fees' && <FeesTab schoolId={schoolId} />}
+
+      {tab === 'terms' && <AcademicTermsTab schoolId={schoolId} />}
 
       {tab === 'parents' && (
         <div className="bg-white border border-slate-200 rounded-2xl p-6">

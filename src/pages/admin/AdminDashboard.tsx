@@ -11,7 +11,7 @@ import { useAuth } from '../../context/AuthContext';
 
 const adminCreateUserFn = httpsCallable(functions, 'adminCreateUser');
 
-type Tab = 'overview' | 'approvals' | 'partners' | 'subscriptions' | 'schools' | 'administrators' | 'profile';
+type Tab = 'overview' | 'approvals' | 'partners' | 'subscriptions' | 'schools' | 'administrators' | 'profile' | 'control';
 
 interface Drill {
   classes: { id: string; name: string; [k: string]: any }[];
@@ -42,6 +42,29 @@ export default function AdminDashboard() {
   const [adminPic, setAdminPic] = useState('');
   const [adminBusy, setAdminBusy] = useState(false);
   const [adminMsg, setAdminMsg] = useState<{ ok: boolean; text: string } | null>(null);
+
+  // portal lock
+  const [portalLocked, setPortalLocked] = useState(false);
+  const [lockBusy, setLockBusy] = useState(false);
+
+  useEffect(() => {
+    getDoc(doc(db, 'settings', 'portal')).then((s) => {
+      if (s.exists()) setPortalLocked(!!s.data().locked);
+    }).catch(() => {});
+  }, []);
+
+  const togglePortalLock = async () => {
+    setLockBusy(true);
+    try {
+      await updateDoc(doc(db, 'settings', 'portal'), { locked: !portalLocked });
+      setPortalLocked(!portalLocked);
+    } catch {}
+    finally { setLockBusy(false); }
+  };
+
+  const setSchoolStatus = async (id: string, status: 'APPROVED' | 'SUSPENDED' | 'TERMINATED') => {
+    await updateDoc(doc(db, 'schools', id), { status });
+  };
 
   // profile form
   const [prof, setProf] = useState({ name: '', title: '', courseOfStudy: '', bio: '' });
@@ -93,7 +116,7 @@ export default function AdminDashboard() {
 
   useEffect(() => {
     let unsubs: (() => void)[] = [];
-    ['DIRECTOR', 'TEACHER', 'PARENT', 'PARTNER'].forEach((role) => {
+    ['DIRECTOR', 'TEACHER', 'PARENT', 'PARTNER', 'FORM_MASTER', 'EXAM_OFFICER', 'ADMIN_OFFICER'].forEach((role) => {
       const q = query(collection(db, 'users'), where('role', '==', role));
       const u = onSnapshot(q, (snap) => setRoleCounts((prev) => ({ ...prev, [role]: snap.size })));
       unsubs.push(u);
@@ -221,6 +244,7 @@ export default function AdminDashboard() {
     ['schools', 'Schools'],
     ['administrators', 'Administrators'],
     ['profile', 'My Profile'],
+    ['control', 'Control'],
   ];
 
   return (
@@ -394,9 +418,31 @@ export default function AdminDashboard() {
                   <p className="text-sm text-slate-500">Code: {s.code} • Director: {s.directorName || '—'} ({s.directorEmail || '—'})</p>
                   <p className="text-sm text-slate-500">Status: {s.status} • Motto: {s.motto || '—'} • {s.state || ''} {s.lga || ''}</p>
                 </div>
-                <button onClick={() => toggleDrill(s.id)} className="px-4 py-2 bg-slate-900 text-white rounded-xl text-sm font-bold">
-                  {drill[s.id] ? 'Collapse' : 'View classes & students'}
-                </button>
+                <div className="flex gap-2 flex-wrap">
+                  <button onClick={() => toggleDrill(s.id)} className="px-4 py-2 bg-slate-900 text-white rounded-xl text-sm font-bold">
+                    {drill[s.id] ? 'Collapse' : 'View classes & students'}
+                  </button>
+                  {s.status === 'APPROVED' && (
+                    <button onClick={() => setSchoolStatus(s.id, 'SUSPENDED')} className="px-3 py-2 bg-amber-100 text-amber-700 border border-amber-200 rounded-xl text-sm font-bold">
+                      Suspend
+                    </button>
+                  )}
+                  {s.status === 'SUSPENDED' && (
+                    <button onClick={() => setSchoolStatus(s.id, 'APPROVED')} className="px-3 py-2 bg-emerald-100 text-emerald-700 border border-emerald-200 rounded-xl text-sm font-bold">
+                      Reinstate
+                    </button>
+                  )}
+                  {s.status !== 'TERMINATED' && (
+                    <button onClick={() => setSchoolStatus(s.id, 'TERMINATED')} className="px-3 py-2 bg-red-100 text-red-700 border border-red-200 rounded-xl text-sm font-bold">
+                      Terminate
+                    </button>
+                  )}
+                  {s.status === 'TERMINATED' && (
+                    <button onClick={() => setSchoolStatus(s.id, 'APPROVED')} className="px-3 py-2 bg-emerald-100 text-emerald-700 border border-emerald-200 rounded-xl text-sm font-bold">
+                      Reopen
+                    </button>
+                  )}
+                </div>
               </div>
               {drill[s.id] && (
                 <div className="mt-4 grid md:grid-cols-2 gap-4">
@@ -472,6 +518,38 @@ export default function AdminDashboard() {
               ))}
               {admins.length === 0 && <p className="text-sm text-slate-500">No administrators found.</p>}
             </div>
+          </div>
+        </div>
+      )}
+
+      {tab === 'control' && (
+        <div className="space-y-6 max-w-2xl">
+          <div className="bg-white border border-slate-200 rounded-2xl p-6">
+            <div className="flex items-center justify-between gap-4">
+              <div>
+                <h2 className="text-lg font-bold">Portal maintenance lock</h2>
+                <p className="text-sm text-slate-500 mt-1">
+                  When locked, all non-admin users see a maintenance screen instead of the app. Useful during updates.
+                </p>
+              </div>
+              <button onClick={togglePortalLock} disabled={lockBusy}
+                className={`px-5 py-2.5 rounded-xl text-sm font-bold text-white disabled:opacity-50 ${portalLocked ? 'bg-red-600' : 'bg-emerald-600'}`}>
+                {lockBusy ? '…' : portalLocked ? 'Unlock portal' : 'Lock portal'}
+              </button>
+            </div>
+            <p className="text-xs text-slate-400 mt-3">Current state: <strong>{portalLocked ? 'LOCKED (maintenance)' : 'Open'}</strong></p>
+          </div>
+
+          <div className="bg-white border border-slate-200 rounded-2xl p-6">
+            <h2 className="text-lg font-bold">Database backup</h2>
+            <p className="text-sm text-slate-500 mt-1">
+              For a full Firestore backup (schools, users, students, classes, subjects, fees, attendance, reports), use the
+              {' '}<strong>Firebase console → Firestore Database → Export</strong> (GCS bucket).
+              Streaming export is available on the Blaze plan.
+            </p>
+            <p className="text-xs text-slate-400 mt-3">
+              Collections: schools · users · students · classes · subjects · feeRecords · paymentEvidences · attendance · scores · reports · commissions · settings
+            </p>
           </div>
         </div>
       )}

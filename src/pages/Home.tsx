@@ -132,26 +132,62 @@ export default function Home() {
         </div>
       </section>
 
-      {/* Mission & Vision */}
+      {/* About School Manager */}
       <section className="py-16 border-t border-slate-900 bg-slate-925">
-        <div className="max-w-6xl mx-auto px-4 grid md:grid-cols-2 gap-6">
-          <div className="bg-slate-900 border border-slate-800 rounded-2xl p-8">
-            <div className="text-emerald-400 text-2xl font-black mb-3">Our Mission</div>
-            <p className="text-slate-300 leading-relaxed text-sm">
-              To make school management simpler, more organized, and accessible through technology.
-              We believe school administrators should spend less time managing paperwork and scattered
-              records, and more time focusing on what matters most — providing quality education and
-              supporting students.
+        <div className="max-w-6xl mx-auto px-4 space-y-8">
+          <div className="text-center space-y-3">
+            <div className="text-emerald-400 text-2xl font-black">About School Manager</div>
+            <p className="text-slate-400 text-sm max-w-3xl mx-auto leading-relaxed">
+              School Manager is an all-in-one digital platform built specifically for Nigerian schools.
+              It replaces piles of paper registers, scattered spreadsheets, and manual grading with one
+              secure, easy-to-use system — so directors, teachers, and parents can all stay in sync.
             </p>
           </div>
-          <div className="bg-slate-900 border border-slate-800 rounded-2xl p-8">
-            <div className="text-emerald-400 text-2xl font-black mb-3">Our Vision</div>
-            <p className="text-slate-300 leading-relaxed text-sm">
-              A modern school management platform designed with the needs of Nigerian schools in mind.
-              Whether it is a small private school or a growing institution, we bring essential tools
-              together in one secure, easy-to-use platform — reducing paperwork, organizing information,
-              and empowering every school to run more efficiently and deliver better outcomes for students.
-            </p>
+          <div className="grid md:grid-cols-3 gap-6">
+            <div className="bg-slate-900 border border-slate-800 rounded-2xl p-7">
+              <div className="text-emerald-400 text-2xl font-black mb-3">Who it's for</div>
+              <p className="text-slate-300 leading-relaxed text-sm">
+                School directors and administrators who want a clear, complete view of their school;
+                teachers and form masters who need fast daily attendance and scoring tools; and parents
+                who want to follow their child's progress and results from anywhere.
+              </p>
+            </div>
+            <div className="bg-slate-900 border border-slate-800 rounded-2xl p-7">
+              <div className="text-emerald-400 text-2xl font-black mb-3">Why we built it</div>
+              <p className="text-slate-300 leading-relaxed text-sm">
+                Too many schools still run on inconsistent paper records. We built School Manager to bring
+                order, transparency, and modern tools to school operations — with the Nigerian
+                20/20/60 grading format, term-based terms, and report sheets built in from day one.
+              </p>
+            </div>
+            <div className="bg-slate-900 border border-slate-800 rounded-2xl p-7">
+              <div className="text-emerald-400 text-2xl font-black mb-3">What you get</div>
+              <p className="text-slate-300 leading-relaxed text-sm">
+                Student &amp; staff records, class and subject management, daily attendance, CA/Exam
+                scoring, automated PDF report cards, fee tracking, a parent portal, and secure
+                role-based access — plus optional partner referrals earning a guaranteed 15% commission.
+              </p>
+            </div>
+          </div>
+          <div className="grid md:grid-cols-2 gap-6">
+            <div className="bg-slate-900 border border-slate-800 rounded-2xl p-8">
+              <div className="text-emerald-400 text-2xl font-black mb-3">Our Mission</div>
+              <p className="text-slate-300 leading-relaxed text-sm">
+                To make school management simpler, more organized, and accessible through technology.
+                We believe school administrators should spend less time managing paperwork and scattered
+                records, and more time focusing on what matters most — providing quality education and
+                supporting students.
+              </p>
+            </div>
+            <div className="bg-slate-900 border border-slate-800 rounded-2xl p-8">
+              <div className="text-emerald-400 text-2xl font-black mb-3">Our Vision</div>
+              <p className="text-slate-300 leading-relaxed text-sm">
+                A modern school management platform designed with the needs of Nigerian schools in mind.
+                Whether it is a small private school or a growing institution, we bring essential tools
+                together in one secure, easy-to-use platform — reducing paperwork, organizing information,
+                and empowering every school to run more efficiently and deliver better outcomes for students.
+              </p>
+            </div>
           </div>
         </div>
       </section>

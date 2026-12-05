@@ -18,7 +18,13 @@ export default function Login() {
     setError('');
     setLoading(true);
     try {
-      await signInWithEmailAndPassword(auth, email, password);
+      const cred = await signInWithEmailAndPassword(auth, email, password);
+      // Enforce email verification for email/password accounts: unverified
+      // users are sent to the verify screen instead of the app.
+      if (cred.user && !cred.user.emailVerified) {
+        navigate('/verify-email');
+        return;
+      }
       // ProtectedRoute will decide where to go based on role/approval status.
       navigate('/');
     } catch (err: any) {

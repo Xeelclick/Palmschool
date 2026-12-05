@@ -80,11 +80,18 @@ service cloud.firestore {
       );
     }
 
-    // Schools: public info (needed for anonymous invite/join pages); only
-    // the director / super admin can write.
+    // Schools: public info (needed for anonymous invite/join pages). A
+    // signed-in user may create a school only when they declare themselves its
+    // director on first creation; thereafter only the director / super admin
+    // can update/dete.
     match /schools/{schoolId} {
       allow read: if true;
-      allow write: if isSchoolAdmin(schoolId);
+      allow create: if signedIn() && (
+        isSuperAdmin()
+        || (request.resource.data.directorId != null
+            && request.resource.data.directorId == request.auth.uid)
+      );
+      allow update, delete: if isSchoolAdmin(schoolId);
     }
 
     // Classes: teachers/directors of the school manage them; members read.

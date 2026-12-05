@@ -33,7 +33,9 @@ export default function CompleteProfile() {
 
       let schoolId = '';
       let schoolCode = '';
-      if (role === 'DIRECTOR') {
+      // A director creates their school (they are already signed in here),
+      // declaring themselves the director so the Firestore create rule is met.
+      if (role === 'DIRECTOR' && auth.currentUser) {
         schoolCode = makeCode('SCH').slice(4);
         const schoolRef = await addDoc(collection(db, 'schools'), {
           name: schoolName.trim(),
@@ -41,6 +43,9 @@ export default function CompleteProfile() {
           status: 'PENDING',
           inviteToken: makeCode('SCH'),
           studentCount: 0,
+          directorId: auth.currentUser.uid,
+          directorName: auth.currentUser.displayName || auth.currentUser.email || 'Director',
+          directorEmail: auth.currentUser.email || '',
           createdAt: serverTimestamp(),
         });
         schoolId = schoolRef.id;
@@ -53,15 +58,6 @@ export default function CompleteProfile() {
         schoolId,
         schoolCode,
       });
-
-      // Link the director to the school record (needed for approval grants).
-      if (role === 'DIRECTOR' && schoolId && auth.currentUser) {
-        await updateDoc(doc(db, 'schools', schoolId), {
-          directorId: auth.currentUser.uid,
-          directorName: auth.currentUser.displayName || auth.currentUser.email || 'Director',
-          directorEmail: auth.currentUser.email || '',
-        });
-      }
 
       await sendEmailVerification(auth.currentUser!).catch(() => {}); // best-effort
       navigate('/verify-email');

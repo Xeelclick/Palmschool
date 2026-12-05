@@ -39,27 +39,27 @@ export default function Signup() {
 
   const referralCode = getReferralCode();
 
+  const validatePassword = (p: string): string | null => {
+    if (p.length < 8) return 'Password must be at least 8 characters.';
+    if (!/[a-z]/.test(p)) return 'Add at least one lowercase letter.';
+    if (!/[A-Z]/.test(p)) return 'Add at least one uppercase letter.';
+    if (!/[0-9]/.test(p)) return 'Add at least one number.';
+    if (!/[^A-Za-z0-9]/.test(p)) return 'Add at least one special character (e.g. !@#$%).';
+    return null;
+  };
+
   const submit = async (e: React.FormEvent) => {
     e.preventDefault();
     setError('');
+
+    const pwErr = validatePassword(password);
+    if (pwErr) { setError(pwErr); return; }
+    if (role === 'DIRECTOR' && !schoolName.trim()) { setError('Enter your school name.'); return; }
+
     setBusy(true);
     try {
       let schoolId = '';
       let createdSchoolCode = '';
-
-      if (role === 'DIRECTOR') {
-        if (!schoolName.trim()) throw new Error('Enter your school name.');
-        createdSchoolCode = makeCode('SCH').slice(4);
-        const schoolRef = await addDoc(collection(db, 'schools'), {
-          name: schoolName.trim(),
-          code: createdSchoolCode,
-          status: 'PENDING',
-          inviteToken: makeCode('SCH'),
-          studentCount: 0,
-          createdAt: serverTimestamp(),
-        });
-        schoolId = schoolRef.id;
-      }
 
       if (role === 'TEACHER' && schoolCode.trim()) {
         // Resolve the school by code so staff link to the right school.
@@ -73,21 +73,38 @@ export default function Signup() {
 
       const partnerCode = role === 'PARTNER' ? makeCode('PW') : '';
 
+      // 1) Create the account FIRST — this signs the user in so subsequent
+      //    Firestore writes run with their auth context.
       await createUser({
         email, password, name, phone,
         role,
         schoolName: role === 'DIRECTOR' ? schoolName.trim() : '',
-        schoolCode: role === 'DIRECTOR' ? createdSchoolCode : role === 'TEACHER' ? schoolCode.trim() : '',
-        schoolId,
+        schoolCode: role === 'DIRECTOR' ? (createdSchoolCode || '') : role === 'TEACHER' ? schoolCode.trim() : '',
+        schoolId: role === 'DIRECTOR' ? '' : schoolId,
         referredBy: referralCode || '',
         referralCode: partnerCode,
       });
 
-      if (role === 'DIRECTOR' && schoolId && auth.currentUser) {
-        await updateDoc(doc(db, 'schools', schoolId), {
+      // 2) A director creates their school now (signed in), declaring themselves
+      //    the director so the Firestore create rule is satisfied.
+      if (role === 'DIRECTOR' && auth.currentUser) {
+        createdSchoolCode = makeCode('SCH').slice(4);
+        const schoolRef = await addDoc(collection(db, 'schools'), {
+          name: schoolName.trim(),
+          code: createdSchoolCode,
+          status: 'PENDING',
+          inviteToken: makeCode('SCH'),
+          studentCount: 0,
           directorId: auth.currentUser.uid,
           directorName: name,
           directorEmail: email,
+          createdAt: serverTimestamp(),
+        });
+        schoolId = schoolRef.id;
+
+        // Link the director's profile to the new school.
+        await updateDoc(doc(db, 'users', auth.currentUser.uid), {
+          schoolId,
         });
       }
 
@@ -147,7 +164,8 @@ export default function Signup() {
           className="w-full border border-slate-300 rounded-xl px-4 py-2.5 text-sm focus:outline-none focus:ring-2 focus:ring-emerald-500" />
         <input value={phone} onChange={(e) => setPhone(e.target.value)} placeholder="Phone (optional)"
           className="w-full border border-slate-300 rounded-xl px-4 py-2.5 text-sm focus:outline-none focus:ring-2 focus:ring-emerald-500" />
-        <PasswordInput required value={password} onChange={(e) => setPassword(e.target.value)} placeholder="Password (min 6 chars)" minLength={6} />
+        <PasswordInput required value={password} onChange={(e) => setPassword(e.target.value)} placeholder="Password" />
+        <p className="text-[11px] text-slate-400 -mt-1">Use 8+ characters with uppercase & lowercase letters, a number, and a special character (e.g. !@#$%).</p>
 
         <button disabled={busy} className="w-full bg-emerald-600 hover:bg-emerald-500 disabled:opacity-50 text-white font-bold py-3 rounded-xl text-sm">
           {busy ? 'Creating account…' : 'Sign up'}

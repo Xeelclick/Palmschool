@@ -88,6 +88,13 @@ export default function ParentDashboard() {
     if (!child) return;
     const pdf = new jsPDF();
     const pageW = pdf.internal.pageSize.getWidth();
+    // School logo (if set by the director) appears automatically on the sheet.
+    if (school?.logoUrl && school.logoUrl.startsWith('data:image')) {
+      try {
+        const fmt = school.logoUrl.includes('image/jpeg') ? 'JPEG' : 'PNG';
+        pdf.addImage(school.logoUrl, fmt, 14, 10, 18, 18);
+      } catch { /* ignore broken logo */ }
+    }
     pdf.setFontSize(18);
     pdf.text(school?.name || 'School', pageW / 2, 20, { align: 'center' });
     pdf.setFontSize(11);

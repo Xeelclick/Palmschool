@@ -28,6 +28,11 @@ const NAV: Record<string, NavItem[]> = {
     { label: 'Administrators', to: '/admin?tab=administrators', active: 'administrators' },
     { label: 'My Profile', to: '/admin?tab=profile', active: 'profile' },
   ],
+  ASSISTANT: [
+    { label: 'Overview', to: '/assistant', active: 'overview' },
+    { label: 'Approvals', to: '/assistant?tab=approvals', active: 'approvals' },
+    { label: 'Schools', to: '/assistant?tab=schools', active: 'schools' },
+  ],
   DIRECTOR: [
     { label: 'Dashboard', to: '/director', active: 'dashboard' },
     { label: 'Staff', to: '/director?tab=staff', active: 'staff' },

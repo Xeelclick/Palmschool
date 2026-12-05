@@ -24,6 +24,7 @@ export default function Home() {
   };
 
   const dashboardPath = profile?.role === 'SUPER_ADMIN' ? '/admin'
+    : profile?.role === 'ASSISTANT' ? '/assistant'
     : profile?.role === 'DIRECTOR' ? '/director'
     : profile?.role === 'TEACHER' ? '/teacher'
     : profile?.role === 'PARENT' ? '/parent'

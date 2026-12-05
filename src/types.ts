@@ -2,6 +2,7 @@
 
 export type Role =
   | 'SUPER_ADMIN'
+  | 'ASSISTANT'
   | 'DIRECTOR'
   | 'ADMIN_OFFICER'
   | 'EXAM_OFFICER'

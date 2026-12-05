@@ -164,13 +164,14 @@ export const adminCreateUser = onCall(async (request) => {
     throw new HttpsError('permission-denied', 'Only a Super Admin can add administrators.');
   }
 
-  const { email, password, name, title, courseOfStudy, bio, profilePicture } = request.data || {};
+  const { email, password, name, title, courseOfStudy, bio, profilePicture, role } = request.data || {};
   if (!email || !password || !name) {
     throw new HttpsError('invalid-argument', 'Name, email and password are required.');
   }
   if (String(password).length < 6) {
     throw new HttpsError('invalid-argument', 'Password must be at least 6 characters.');
   }
+  const assignRole = role === 'ASSISTANT' ? 'ASSISTANT' : 'SUPER_ADMIN';
 
   const auth = getAuth();
   let authUid = '';
@@ -191,7 +192,7 @@ export const adminCreateUser = onCall(async (request) => {
     uid: authUid,
     name,
     email,
-    role: 'SUPER_ADMIN',
+    role: assignRole,
     status: 'APPROVED',
     title: title || '',
     courseOfStudy: courseOfStudy || '',

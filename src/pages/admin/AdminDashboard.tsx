@@ -38,7 +38,7 @@ export default function AdminDashboard() {
   const [drill, setDrill] = useState<Record<string, Drill>>({});
 
   // administrators form
-  const [adminForm, setAdminForm] = useState({ name: '', email: '', password: '', confirm: '', title: '', courseOfStudy: '', bio: '' });
+  const [adminForm, setAdminForm] = useState({ name: '', email: '', password: '', confirm: '', title: '', courseOfStudy: '', bio: '', role: 'SUPER_ADMIN' });
   const [adminPic, setAdminPic] = useState('');
   const [adminBusy, setAdminBusy] = useState(false);
   const [adminMsg, setAdminMsg] = useState<{ ok: boolean; text: string } | null>(null);
@@ -192,10 +192,11 @@ export default function AdminDashboard() {
         courseOfStudy: adminForm.courseOfStudy,
         bio: adminForm.bio,
         profilePicture: adminPic,
+        role: adminForm.role,
       });
       const r = res.data as any;
       setAdminMsg({ ok: true, text: `Administrator created successfully (${r.email}). They can now sign in.` });
-      setAdminForm({ name: '', email: '', password: '', confirm: '', title: '', courseOfStudy: '', bio: '' });
+      setAdminForm({ name: '', email: '', password: '', confirm: '', title: '', courseOfStudy: '', bio: '', role: 'SUPER_ADMIN' });
       setAdminPic('');
     } catch (err: any) {
       setAdminMsg({ ok: false, text: err?.message || 'Failed to create administrator.' });
@@ -495,6 +496,10 @@ export default function AdminDashboard() {
             <input type="password" value={adminForm.confirm} onChange={(e) => setAdminForm({ ...adminForm, confirm: e.target.value })} placeholder="Confirm password" className="w-full border border-slate-300 rounded-xl px-3 py-2 text-sm" />
             <input value={adminForm.title} onChange={(e) => setAdminForm({ ...adminForm, title: e.target.value })} placeholder="Title (e.g. Admin, Director of Studies)" className="w-full border border-slate-300 rounded-xl px-3 py-2 text-sm" />
             <input value={adminForm.courseOfStudy} onChange={(e) => setAdminForm({ ...adminForm, courseOfStudy: e.target.value })} placeholder="Course of study / discipline" className="w-full border border-slate-300 rounded-xl px-3 py-2 text-sm" />
+            <select value={adminForm.role} onChange={(e) => setAdminForm({ ...adminForm, role: e.target.value })} className="w-full border border-slate-300 rounded-xl px-3 py-2 text-sm bg-white">
+              <option value="SUPER_ADMIN">Administrator (full access)</option>
+              <option value="ASSISTANT">Assistant (limited — approve users &amp; schools)</option>
+            </select>
             <textarea value={adminForm.bio} onChange={(e) => setAdminForm({ ...adminForm, bio: e.target.value })} placeholder="Short bio (optional)" rows={3} className="w-full border border-slate-300 rounded-xl px-3 py-2 text-sm" />
             <button onClick={createAdmin} disabled={adminBusy} className="w-full bg-emerald-600 hover:bg-emerald-500 text-white rounded-xl py-2.5 text-sm font-bold disabled:opacity-40">
               {adminBusy ? 'Creating…' : 'Create administrator'}
@@ -512,7 +517,7 @@ export default function AdminDashboard() {
                     : <div className="w-10 h-10 rounded-full bg-slate-100 flex items-center justify-center text-slate-400">•</div>}
                   <div>
                     <p className="font-semibold text-sm">{a.name} {a.uid === user?.uid ? '(you)' : ''}</p>
-                    <p className="text-xs text-slate-500">{a.email} {a.courseOfStudy ? '• ' + a.courseOfStudy : ''}</p>
+                    <p className="text-xs text-slate-500">{a.email} • {a.role === 'ASSISTANT' ? 'Assistant' : 'Administrator'} {a.courseOfStudy ? '• ' + a.courseOfStudy : ''}</p>
                   </div>
                 </div>
               ))}

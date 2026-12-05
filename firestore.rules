@@ -57,6 +57,18 @@ service cloud.firestore {
            == request.auth.token.email;
     }
 
+    // Platform assistant — a limited staff role that may review user
+    // approvals and schools, but cannot manage administrators or lock the portal.
+    function isAssistant() {
+      return signedIn() && userRole(request.auth.uid) == 'ASSISTANT';
+    }
+
+    // True when the write only changes the 'status' field (used to let
+    // assistants approve/reject without being able to change roles or other data).
+    function onlyStatusChanges() {
+      return request.resource.data.diff(resource.data).affectedKeys().hasOnly(['status']);
+    }
+
     // ---------- Collections ----------
 
     // Users: self, super admin, staff of the same school, or a partner
@@ -65,6 +77,7 @@ service cloud.firestore {
       allow read: if signedIn() && (
         isOwner(uid)
         || isSuperAdmin()
+        || isAssistant()
         || (resource.data.schoolId != null
             && userSchoolId(request.auth.uid) == resource.data.schoolId)
         || (userRole(request.auth.uid) == 'PARTNER'
@@ -74,6 +87,7 @@ service cloud.firestore {
       allow update, delete: if signedIn() && (
         isOwner(uid)
         || isSuperAdmin()
+        || (isAssistant() && onlyStatusChanges())
         || (userSchoolId(request.auth.uid) == resource.data.schoolId
             && userSchoolId(request.auth.uid) != null
             && isSchoolDirector(userSchoolId(request.auth.uid)))
@@ -91,7 +105,8 @@ service cloud.firestore {
         || (request.resource.data.directorId != null
             && request.resource.data.directorId == request.auth.uid)
       );
-      allow update, delete: if isSchoolAdmin(schoolId);
+      allow update: if isSchoolAdmin(schoolId) || (isAssistant() && onlyStatusChanges());
+      allow delete: if isSchoolAdmin(schoolId);
     }
 
     // Classes: teachers/directors of the school manage them; members read.

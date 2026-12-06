@@ -3,7 +3,7 @@ import { Link, useNavigate } from 'react-router-dom';
 import { useAuth } from '../context/AuthContext';
 
 export default function Home() {
-  const { user, profile, claimSuperAdmin } = useAuth();
+  const { user, profile } = useAuth();
   const navigate = useNavigate();
 
   // Auto-redirect signed-in, APPROVED users straight to their role dashboard
@@ -18,24 +18,6 @@ export default function Home() {
       }
     }
   }, [user, profile]);
-
-  const isAdminEmail = user?.email?.toLowerCase() === 'xeelclick@gmail.com';
-  const isAdmin = profile?.role === 'SUPER_ADMIN';
-  const [claiming, setClaiming] = useState(false);
-  const [claimedMsg, setClaimedMsg] = useState('');
-
-  const claimAdmin = async () => {
-    setClaiming(true);
-    setClaimedMsg('');
-    try {
-      await claimSuperAdmin();
-      setClaimedMsg('You are now the Super Admin. Go to dashboard.');
-    } catch (e: any) {
-      setClaimedMsg(e.message || 'Failed to claim admin.');
-    } finally {
-      setClaiming(false);
-    }
-  };
 
   const dashboardPath = profile?.role === 'SUPER_ADMIN' ? '/admin'
     : profile?.role === 'ASSISTANT' ? '/assistant'
@@ -65,23 +47,18 @@ export default function Home() {
         </div>
       </header>
 
-      {user && isAdminEmail && !isAdmin && (
+      {user && (
         <div className="max-w-6xl mx-auto px-4 pt-6">
           <div className="flex flex-wrap items-center gap-3 bg-emerald-950 border border-emerald-700/50 rounded-2xl p-4">
             <div className="flex-1 min-w-[220px]">
-              <div className="font-extrabold text-emerald-200">Super Admin access detected</div>
+              <div className="font-extrabold text-emerald-200">Welcome</div>
               <div className="text-xs text-slate-400 mt-0.5">
-                Signed in as <span className="font-semibold text-slate-300">{user?.email}</span>. Claim the owner account to unlock the admin dashboard.
+                Signed in as <span className="font-semibold text-slate-300">{user?.email}</span>
               </div>
-              {claimedMsg && <div className="text-xs text-emerald-400 mt-1">{claimedMsg}</div>}
             </div>
-            <button
-              onClick={claimAdmin}
-              disabled={claiming}
-              className="px-4 py-2 bg-emerald-600 hover:bg-emerald-500 disabled:opacity-50 text-white text-sm font-bold rounded-xl"
-            >
-              {claiming ? 'Setting up…' : 'Become Super Admin'}
-            </button>
+            <Link to={dashboardPath} className="px-4 py-2 bg-emerald-600 hover:bg-emerald-500 text-white text-sm font-bold rounded-xl">
+              Go to dashboard
+            </Link>
           </div>
         </div>
       )}

@@ -8,14 +8,9 @@ export default function Home() {
 
   // Auto-redirect signed-in, APPROVED users straight to their role dashboard
   // (admin lands on /admin), so they don't have to click through the landing page.
-  // Exception: the owner (xeelclick@gmail.com) stays on Home until they claim the
-  // Super Admin banner — after claiming, profile.role becomes SUPER_ADMIN and we redirect.
   useEffect(() => {
     if (user && profile && profile.status === 'APPROVED') {
-      const adminNeedsClaim = isAdminEmail && profile.role !== 'SUPER_ADMIN';
-      if (!adminNeedsClaim) {
-        navigate(dashboardPath, { replace: true });
-      }
+      navigate(dashboardPath, { replace: true });
     }
   }, [user, profile]);
 

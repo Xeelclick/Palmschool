@@ -195,7 +195,7 @@ export default function AdminDashboard() {
         role: adminForm.role,
       });
       const r = res.data as any;
-      setAdminMsg({ ok: true, text: `Administrator created successfully (${r.email}). They can now sign in.` });
+      setAdminMsg({ ok: true, text: `Administrator created successfully (${adminForm.email.trim().toLowerCase()}). They can now sign in.` });
       setAdminForm({ name: '', email: '', password: '', confirm: '', title: '', courseOfStudy: '', bio: '', role: 'SUPER_ADMIN' });
       setAdminPic('');
     } catch (err: any) {

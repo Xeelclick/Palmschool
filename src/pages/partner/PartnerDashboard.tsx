@@ -59,7 +59,7 @@ export default function PartnerDashboard() {
         <p className="text-sm text-slate-500 mb-3">When a school registers with this link, they're added to your dashboard and you earn 15% on their termly subscription.</p>
         <div className="flex gap-2">
           <input readOnly value={link} className="flex-1 border border-slate-300 rounded-xl px-3 py-2 text-sm" />
-          <button onClick={() => navigator.clipboard.writeText(link)} className="px-4 py-2 bg-slate-900 text-white rounded-xl text-sm font-bold">Copy</button>
+          <button onClick={() => navigator.clipboard?.writeText(link)} className="px-4 py-2 bg-slate-900 text-white rounded-xl text-sm font-bold">Copy</button>
         </div>
       </div>
 

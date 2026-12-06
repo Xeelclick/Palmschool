@@ -231,7 +231,7 @@ export default function DirectorDashboard() {
           <p className="text-sm text-slate-500 mb-3">Share this link with your staff & teachers so they register under your school automatically.</p>
           <div className="flex gap-2">
             <input readOnly value={inviteLink} className="flex-1 border border-slate-300 rounded-xl px-3 py-2 text-sm" />
-            <button onClick={() => navigator.clipboard.writeText(inviteLink)} className="px-4 py-2 bg-slate-900 text-white rounded-xl text-sm font-bold">
+            <button onClick={() => navigator.clipboard?.writeText(inviteLink)} className="px-4 py-2 bg-slate-900 text-white rounded-xl text-sm font-bold">
               Copy
             </button>
           </div>

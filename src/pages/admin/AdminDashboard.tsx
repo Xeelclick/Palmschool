@@ -313,6 +313,30 @@ export default function AdminDashboard() {
               ))}
             </div>
           </div>
+
+          {/* Platform features overview */}
+          <div>
+            <h2 className="text-lg font-bold mb-3">Platform features</h2>
+            <div className="grid sm:grid-cols-2 lg:grid-cols-3 gap-3">
+              {[
+                ['🏫', 'School management', 'Directors run classes, subjects, staff, students, fees, terms & reports.'],
+                ['👩‍🏫', 'Staff & teachers', 'Teachers mark attendance, record CA/Exam scores and manage classrooms.'],
+                ['👨‍👩‍👧', 'Parent portal', "Parents follow their child's results, fees, attendance & contact the school."],
+                ['💼', 'Partner referrals', 'Refer schools and earn a guaranteed 15% commission on subscriptions.'],
+                ['📋', 'Approvals', 'Approve new users, schools and admin accounts before they go live.'],
+                ['📄', 'PDF report cards', 'Generate and download professional student report sheets.'],
+                ['💰', 'Subscriptions & payments', 'Track paid student capacity, subscription amount and payment evidence.'],
+                ['🛠️', 'Portal maintenance', 'Temporarily lock the whole portal during upgrades.'],
+                ['👥', 'Administrators', 'Add full administrators or limited assistants to help manage the platform.'],
+              ].map(([icon, title, desc]) => (
+                <div key={title as string} className="bg-slate-50 border border-slate-200 rounded-2xl p-4">
+                  <div className="text-2xl mb-1">{icon}</div>
+                  <p className="font-bold text-sm">{title}</p>
+                  <p className="text-xs text-slate-500 mt-1 leading-relaxed">{desc}</p>
+                </div>
+              ))}
+            </div>
+          </div>
         </div>
       )}
 

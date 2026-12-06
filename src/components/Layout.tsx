@@ -4,6 +4,7 @@ import { signOut } from 'firebase/auth';
 import { doc, getDoc } from 'firebase/firestore';
 import { auth, db } from '../firebase';
 import { useAuth } from '../context/AuthContext';
+import { useTheme } from '../context/ThemeContext';
 import { School } from '../types';
 
 function usePortalLock() {
@@ -56,6 +57,7 @@ const NAV: Record<string, NavItem[]> = {
 
 export default function Layout({ children }: { children: ReactNode }) {
   const { profile } = useAuth();
+  const { theme, toggleTheme } = useTheme();
   const navigate = useNavigate();
   const location = useLocation();
   const [school, setSchool] = useState<School | null>(null);
@@ -88,12 +90,12 @@ export default function Layout({ children }: { children: ReactNode }) {
   const activeTab = new URLSearchParams(location.search).get('tab') || (location.pathname === '/director' ? 'dashboard' : '');
 
   return (
-    <div className="min-h-screen flex flex-col lg:flex-row bg-slate-50">
-      <aside className="w-full lg:w-72 bg-slate-900 text-slate-300 flex flex-col shrink-0 border-r border-emerald-900/30 rounded-2xl lg:rounded-none lg:rounded-r-2xl overflow-hidden shadow-lg lg:sticky lg:top-0 lg:h-screen">
+    <div className="min-h-screen flex flex-col lg:flex-row royal-bg">
+      <aside className="w-full lg:w-72 royal-sidebar text-slate-300 flex flex-col shrink-0 border-r border-gold/20 rounded-2xl lg:rounded-none lg:rounded-r-2xl overflow-hidden shadow-lg lg:sticky lg:top-0 lg:h-screen">
         {/* School / identity banner */}
-        <div className="p-4 border-b border-slate-800 bg-slate-950/60">
+        <div className="p-4 border-b gold-divider bg-black/20">
           <div className="flex items-center justify-between mb-2">
-            <span className="text-[10px] font-bold text-emerald-400 uppercase tracking-wider">
+            <span className="text-[10px] font-bold uppercase tracking-wider text-gold">
               {profile?.role === 'SUPER_ADMIN' ? 'Platform Management' : 'Active Institution'}
             </span>
             {school && profile?.role !== 'SUPER_ADMIN' && (
@@ -108,7 +110,7 @@ export default function Layout({ children }: { children: ReactNode }) {
           </div>
           <div className="flex items-center gap-2.5">
             {profile?.role !== 'SUPER_ADMIN' && school?.logoUrl && (
-              <div className="w-9 h-9 rounded-lg bg-slate-900 border border-emerald-500/40 p-0.5 shrink-0 overflow-hidden">
+              <div className="w-9 h-9 rounded-lg bg-black/40 border border-gold/40 p-0.5 shrink-0 overflow-hidden">
                 <img src={school.logoUrl} alt={school.name} className="w-full h-full object-cover rounded-md" />
               </div>
             )}
@@ -117,8 +119,8 @@ export default function Layout({ children }: { children: ReactNode }) {
                 {profile?.role === 'SUPER_ADMIN' ? 'National School Registry' : (school?.name || 'School Dashboard')}
               </p>
               <p className="text-xs text-slate-400 truncate mt-0.5 flex items-center gap-1.5">
-                <span className="w-2 h-2 rounded-full bg-emerald-500 inline-block" />
-                <span className="font-semibold text-emerald-300">{profile?.name}</span>
+                <span className="w-2 h-2 rounded-full bg-gold inline-block" />
+                <span className="font-semibold text-gold">{profile?.name}</span>
               </p>
             </div>
           </div>
@@ -131,24 +133,31 @@ export default function Layout({ children }: { children: ReactNode }) {
             return (
               <Link key={it.to} to={it.to}
                 className={`group flex items-center gap-2.5 px-3 py-2.5 rounded-xl text-xs font-bold transition ${
-                  isActive ? 'bg-emerald-600 text-white shadow-md shadow-emerald-600/30'
-                  : 'text-slate-300 hover:bg-slate-800'
+                  isActive ? 'nav-active-gold text-white shadow-md shadow-black/30'
+                  : 'text-slate-300 hover:bg-white/5 hover:text-slate-100'
                 }`}>
-                <span className={`w-1.5 h-1.5 rounded-full ${isActive ? 'bg-white' : 'bg-emerald-500/60'}`} />
+                <span className={`w-1.5 h-1.5 rounded-full ${isActive ? 'bg-gold' : 'bg-slate-500'}`} />
                 {it.label}
               </Link>
             );
           })}
         </nav>
 
-        <div className="p-3 border-t border-slate-800">
+        <div className="p-3 border-t border-gold/20 space-y-2">
           <div className="px-2 py-2 text-xs text-slate-400">
             Logged in as <strong className="text-slate-200">{profile?.name}</strong>
             <span className="block text-[10px] mt-0.5 text-slate-500">{profile?.role.replace(/_/g, ' ')}</span>
           </div>
           <button
+            onClick={toggleTheme}
+            className="w-full text-left text-sm font-bold text-slate-300 bg-white/5 border border-white/10 px-3 py-2 rounded-xl hover:bg-white/10 transition flex items-center justify-between"
+          >
+            <span>{theme === 'dark' ? '☀️ Light mode' : '🌙 Dark mode'}</span>
+            <span className="text-[10px] uppercase tracking-wider text-slate-500">{theme}</span>
+          </button>
+          <button
             onClick={async () => { await signOut(auth); navigate('/'); }}
-            className="mt-1 w-full text-left text-sm font-bold text-emerald-300 bg-emerald-950/40 border border-emerald-800/60 px-3 py-2 rounded-xl hover:bg-emerald-900/60 transition"
+            className="block w-full text-left text-sm font-bold text-gold bg-gold/10 border border-gold/40 px-3 py-2 rounded-xl hover:bg-gold/20 transition"
           >
             Log out
           </button>

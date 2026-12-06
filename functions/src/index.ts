@@ -171,7 +171,7 @@ export const adminCreateUser = onCall(async (request) => {
   if (String(password).length < 6) {
     throw new HttpsError('invalid-argument', 'Password must be at least 6 characters.');
   }
-  const assignRole = role === 'ASSISTANT' ? 'ASSISTANT' : 'SUPER_ADMIN';
+  const assignRole = role === 'ASSISTANT' ? 'ASSISTANT' : role === 'PARTNER' ? 'PARTNER' : 'SUPER_ADMIN';
 
   const auth = getAuth();
   let authUid = '';
@@ -188,6 +188,11 @@ export const adminCreateUser = onCall(async (request) => {
     }
   }
 
+  // For a partner, generate a referral code and init their earnings.
+  const referralCode = assignRole === 'PARTNER'
+    ? 'PW-' + Math.random().toString(36).slice(2, 8).toUpperCase()
+    : '';
+
   await db.collection('users').doc(authUid).set({
     uid: authUid,
     name,
@@ -202,9 +207,10 @@ export const adminCreateUser = onCall(async (request) => {
     schoolCode: '',
     schoolId: '',
     referredBy: '',
-    referralCode: '',
+    referralCode,
+    ...(assignRole === 'PARTNER' ? { earnings: { pending: 0, totalEarned: 0, paidOut: 0 } } : {}),
     createdAt: FieldValue.serverTimestamp(),
   }, { merge: true });
 
-  return { ok: true, uid: authUid };
+  return { ok: true, uid: authUid, referralCode };
 });

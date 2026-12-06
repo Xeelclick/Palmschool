@@ -195,7 +195,8 @@ export default function AdminDashboard() {
         role: adminForm.role,
       });
       const r = res.data as any;
-      setAdminMsg({ ok: true, text: `Administrator created successfully (${adminForm.email.trim().toLowerCase()}). They can now sign in.` });
+      const roleLabel = adminForm.role === 'PARTNER' ? 'Partner' : adminForm.role === 'ASSISTANT' ? 'Assistant' : 'Administrator';
+      setAdminMsg({ ok: true, text: `${roleLabel} created successfully (${adminForm.email.trim().toLowerCase()}). They can now sign in on the portal.` });
       setAdminForm({ name: '', email: '', password: '', confirm: '', title: '', courseOfStudy: '', bio: '', role: 'SUPER_ADMIN' });
       setAdminPic('');
     } catch (err: any) {
@@ -503,8 +504,8 @@ export default function AdminDashboard() {
       {tab === 'administrators' && (
         <div className="space-y-6 max-w-xl">
           <div className="bg-white border border-slate-200 rounded-2xl p-6 space-y-4">
-            <h2 className="text-lg font-bold">Add a new administrator (Super Admin)</h2>
-            <p className="text-sm text-slate-500">This creates a real login account that can access this admin panel.</p>
+            <h2 className="text-lg font-bold">Create an account</h2>
+            <p className="text-sm text-slate-500">Create a login account for an administrator, assistant, or partner. Partners log in on the portal and can reset their own password.</p>
             <div className="flex items-center gap-4">
               {adminPic
                 ? <img src={adminPic} alt="Admin" className="w-16 h-16 rounded-full object-cover border border-slate-200" />
@@ -523,10 +524,11 @@ export default function AdminDashboard() {
             <select value={adminForm.role} onChange={(e) => setAdminForm({ ...adminForm, role: e.target.value })} className="w-full border border-slate-300 rounded-xl px-3 py-2 text-sm bg-white">
               <option value="SUPER_ADMIN">Administrator (full access)</option>
               <option value="ASSISTANT">Assistant (limited — approve users &amp; schools)</option>
+              <option value="PARTNER">Partner (refer schools, 15% commission)</option>
             </select>
             <textarea value={adminForm.bio} onChange={(e) => setAdminForm({ ...adminForm, bio: e.target.value })} placeholder="Short bio (optional)" rows={3} className="w-full border border-slate-300 rounded-xl px-3 py-2 text-sm" />
             <button onClick={createAdmin} disabled={adminBusy} className="w-full bg-emerald-600 hover:bg-emerald-500 text-white rounded-xl py-2.5 text-sm font-bold disabled:opacity-40">
-              {adminBusy ? 'Creating…' : 'Create administrator'}
+              {adminBusy ? 'Creating…' : adminForm.role === 'PARTNER' ? 'Create partner' : 'Create administrator'}
             </button>
             {adminMsg && <p className={`text-sm ${adminMsg.ok ? 'text-emerald-700' : 'text-red-600'}`}>{adminMsg.text}</p>}
           </div>

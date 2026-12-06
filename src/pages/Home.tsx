@@ -68,7 +68,7 @@ export default function Home() {
             <span>Nigerian Schools Management System</span>
           </div>
           <h1 className="text-4xl sm:text-6xl font-black tracking-tight leading-tight">
-            Smarter Schools. <span className="text-emerald-400">Brighter Futures.</span>
+            Smarter Schools. <span className="text-gold">Brighter Futures.</span>
           </h1>
           <p className="text-base sm:text-lg text-slate-300 max-w-2xl mx-auto leading-relaxed">
             The all-in-one management portal for Nigerian schools — student records,
@@ -76,7 +76,7 @@ export default function Home() {
             referral commissions. From Nursery to Secondary.
           </p>
           <div className="flex flex-wrap items-center justify-center gap-4 pt-4">
-            <Link to="/signup" className="px-8 py-4 bg-emerald-600 hover:bg-emerald-500 text-white rounded-2xl text-sm font-bold shadow-xl shadow-emerald-600/30 transition">
+            <Link to="/signup" className="px-8 py-4 btn-gold text-white rounded-2xl text-sm font-bold shadow-xl gold-glow transition">
               Get Started Free
             </Link>
             <Link to="/login" className="px-8 py-4 bg-slate-900 hover:bg-slate-800 text-slate-200 border border-slate-800 rounded-2xl text-sm font-bold transition">
@@ -90,7 +90,7 @@ export default function Home() {
       <section className="py-16 border-t border-slate-900">
         <div className="max-w-6xl mx-auto px-4 space-y-8">
           <h2 className="text-3xl font-black text-center">Join as</h2>
-          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
+          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
             <Link to="/signup" className="group bg-slate-900 border border-slate-800 rounded-2xl p-6 hover:border-emerald-600 transition">
               <div className="text-3xl mb-3">🏫</div>
               <div className="font-extrabold">School Director</div>
@@ -108,12 +108,6 @@ export default function Home() {
               <div className="font-extrabold">Parent</div>
               <div className="text-xs text-slate-400 mt-1">Track your child's performance, reports, and attendance.</div>
               <div className="text-emerald-400 text-sm font-bold mt-4 group-hover:underline">Register as parent →</div>
-            </Link>
-            <Link to="/signup" className="group bg-slate-900 border border-slate-800 rounded-2xl p-6 hover:border-emerald-600 transition">
-              <div className="text-3xl mb-3">💼</div>
-              <div className="font-extrabold">Partner</div>
-              <div className="text-xs text-slate-400 mt-1">Refer schools and earn a guaranteed 15% commission.</div>
-              <div className="text-emerald-400 text-sm font-bold mt-4 group-hover:underline">Become a partner →</div>
             </Link>
           </div>
         </div>

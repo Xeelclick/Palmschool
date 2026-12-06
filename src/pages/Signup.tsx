@@ -13,13 +13,12 @@ function makeCode(prefix: string) {
   return `${prefix}-${tail}`;
 }
 
-type SignupRole = 'DIRECTOR' | 'TEACHER' | 'PARENT' | 'PARTNER';
+type SignupRole = 'DIRECTOR' | 'TEACHER' | 'PARENT';
 
 const ROLE_OPTIONS: { role: SignupRole; icon: string; label: string; hint: string }[] = [
   { role: 'DIRECTOR', icon: '🏫', label: 'School Director', hint: 'Start & run a school' },
   { role: 'TEACHER', icon: '👩‍🏫', label: 'Staff / Teacher', hint: 'Join a school as staff' },
   { role: 'PARENT', icon: '👨‍👩‍👧', label: 'Parent', hint: 'Track your child' },
-  { role: 'PARTNER', icon: '💼', label: 'Partner', hint: 'Earn 15% commission' },
 ];
 
 export default function Signup() {
@@ -71,8 +70,6 @@ export default function Signup() {
         }
       }
 
-      const partnerCode = role === 'PARTNER' ? makeCode('PW') : '';
-
       // 1) Create the account FIRST — this signs the user in so subsequent
       //    Firestore writes run with their auth context.
       await createUser({
@@ -82,7 +79,7 @@ export default function Signup() {
         schoolCode: role === 'DIRECTOR' ? (createdSchoolCode || '') : role === 'TEACHER' ? schoolCode.trim() : '',
         schoolId: role === 'DIRECTOR' ? '' : schoolId,
         referredBy: referralCode || '',
-        referralCode: partnerCode,
+        referralCode: '',
       });
 
       // 2) A director creates their school now (signed in), declaring themselves

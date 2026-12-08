@@ -2,6 +2,7 @@ import { useState } from 'react';
 import { Link } from 'react-router-dom';
 import { sendPasswordResetEmail } from 'firebase/auth';
 import { auth } from '../firebase';
+import appLogo from '../assets/website-logo.jpg';
 
 export default function ForgotPassword() {
   const [email, setEmail] = useState('');
@@ -30,7 +31,14 @@ export default function ForgotPassword() {
   return (
     <div className="min-h-screen flex items-center justify-center bg-slate-50 px-4">
       <div className="bg-white rounded-2xl shadow-sm border border-slate-200 p-8 w-full max-w-sm space-y-4">
-        <h1 className="text-2xl font-extrabold">Reset password</h1>
+        <div className="flex flex-col items-center text-center gap-2">
+          <div className="w-14 h-14 rounded-2xl overflow-hidden bg-white border border-slate-200 p-1">
+            <img src={appLogo} alt="School Manager" className="w-full h-full object-contain" />
+          </div>
+          <div>
+            <h1 className="text-2xl font-extrabold">Reset password</h1>
+          </div>
+        </div>
         <p className="text-sm text-slate-500">
           Enter your account email and we'll send you a secure link to set a new password.
         </p>

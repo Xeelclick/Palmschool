@@ -89,9 +89,13 @@ export default function CompleteProfile() {
             className={`border rounded-xl px-3 py-3 text-sm font-bold ${role === 'DIRECTOR' ? 'border-emerald-600 bg-emerald-50 text-emerald-700' : 'border-slate-300 text-slate-500'}`}>
             🏫 School Director
           </button>
-          <button type="button" onClick={() => setRole('PARTNER')}
-            className={`border rounded-xl px-3 py-3 text-sm font-bold ${role === 'PARTNER' ? 'border-emerald-600 bg-emerald-50 text-emerald-700' : 'border-slate-300 text-slate-500'}`}>
-            💼 Partner (15%)
+          <button type="button" onClick={() => setRole('TEACHER')}
+            className={`border rounded-xl px-3 py-3 text-sm font-bold ${role === 'TEACHER' ? 'border-emerald-600 bg-emerald-50 text-emerald-700' : 'border-slate-300 text-slate-500'}`}>
+            👩‍🏫 Staff / Teacher
+          </button>
+          <button type="button" onClick={() => setRole('PARENT')}
+            className={`border rounded-xl px-3 py-3 text-sm font-bold ${role === 'PARENT' ? 'border-emerald-600 bg-emerald-50 text-emerald-700' : 'border-slate-300 text-slate-500'}`}>
+            👨‍👩‍👧 Parent
           </button>
         </div>
 

@@ -306,6 +306,18 @@ export default function DirectorDashboard() {
             </div>
             <p className="text-xs text-slate-500 mb-3">You can only enroll up to your paid capacity ({school.paidCapacity || 0} students).</p>
 
+            {(school.studentCount || 0) >= (school.paidCapacity || 0) ? (
+              <div className="bg-amber-50 border border-amber-200 rounded-xl p-3 mb-3">
+                <p className="text-xs font-semibold text-amber-800">Capacity reached</p>
+                <p className="text-xs text-amber-700 mt-0.5">You've enrolled all {school.studentCount || 0} students you've paid for. To add more, request additional space below.</p>
+                <button onClick={() => setParams({ tab: 'subscription' })} className="mt-2 px-4 py-2 bg-emerald-600 hover:bg-emerald-500 text-white rounded-xl text-sm font-bold">
+                  Request more space
+                </button>
+              </div>
+            ) : (
+              <p className="text-xs text-slate-500 mb-3">You can only enroll up to your paid capacity ({school.paidCapacity || 0} students).</p>
+            )}
+
             {studentError && <p className="text-sm text-red-600 bg-red-50 border border-red-200 rounded-lg p-2 mb-3">{studentError}</p>}
 
             <form onSubmit={addStudent} className="space-y-3">

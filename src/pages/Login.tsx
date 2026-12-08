@@ -4,6 +4,7 @@ import { signInWithEmailAndPassword } from 'firebase/auth';
 import { auth } from '../firebase';
 import { useAuth } from '../context/AuthContext';
 import PasswordInput from '../components/PasswordInput';
+import appLogo from '../assets/website-logo.jpg';
 
 export default function Login() {
   const { profile, googleSignIn } = useAuth();
@@ -37,7 +38,12 @@ export default function Login() {
   return (
     <div className="min-h-screen flex items-center justify-center bg-slate-50 px-4">
       <form onSubmit={submit} className="bg-white rounded-2xl shadow-sm border border-slate-200 p-8 w-full max-w-sm space-y-4">
-        <h1 className="text-2xl font-extrabold">Welcome back</h1>
+        <div className="flex flex-col items-center text-center gap-2">
+          <div className="w-14 h-14 rounded-2xl overflow-hidden bg-white border border-slate-200 p-1">
+            <img src={appLogo} alt="School Manager" className="w-full h-full object-contain" />
+          </div>
+          <h1 className="text-2xl font-extrabold">Welcome back</h1>
+        </div>
         {error && <p className="text-sm text-red-600">{error}</p>}
         <input type="email" required value={email} onChange={(e) => setEmail(e.target.value)} placeholder="Email"
           className="w-full border border-slate-300 rounded-xl px-4 py-2.5 text-sm focus:outline-none focus:ring-2 focus:ring-emerald-500" />

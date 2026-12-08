@@ -6,6 +6,7 @@ import { auth, db } from '../firebase';
 import { useAuth } from '../context/AuthContext';
 import { useTheme } from '../context/ThemeContext';
 import { School } from '../types';
+import appLogo from '../assets/website-logo.jpg';
 
 function usePortalLock() {
   const [locked, setLocked] = useState(false);
@@ -92,6 +93,17 @@ export default function Layout({ children }: { children: ReactNode }) {
   return (
     <div className="min-h-screen flex flex-col lg:flex-row royal-bg">
       <aside className="w-full lg:w-72 royal-sidebar text-slate-300 flex flex-col shrink-0 border-r border-gold/20 rounded-2xl lg:rounded-none lg:rounded-r-2xl overflow-hidden shadow-lg lg:sticky lg:top-0 lg:h-screen">
+        {/* Platform logo mark */}
+        <div className="p-4 border-b gold-divider bg-black/20 flex items-center gap-3">
+          <div className="w-11 h-11 rounded-xl overflow-hidden bg-white border border-gold/40 p-0.5 shrink-0">
+            <img src={appLogo} alt="School Manager" className="w-full h-full object-contain rounded-lg" />
+          </div>
+          <div className="overflow-hidden">
+            <p className="text-sm font-black text-white leading-tight">School Manager</p>
+            <p className="text-[10px] uppercase tracking-wider text-gold font-semibold">National Registry</p>
+          </div>
+        </div>
+
         {/* School / identity banner */}
         <div className="p-4 border-b gold-divider bg-black/20">
           <div className="flex items-center justify-between mb-2">

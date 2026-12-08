@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import { useAuth } from '../context/AuthContext';
+import appLogo from '../assets/website-logo.jpg';
 
 export default function Home() {
   const { user, profile } = useAuth();
@@ -26,7 +27,12 @@ export default function Home() {
       {/* Header */}
       <header className="sticky top-0 z-40 bg-slate-950/90 backdrop-blur-md border-b border-slate-900">
         <div className="max-w-6xl mx-auto flex items-center justify-between p-5">
-          <span className="text-xl font-extrabold tracking-tight">🎓 School Manager</span>
+          <span className="flex items-center gap-2.5">
+            <span className="w-9 h-9 rounded-lg overflow-hidden bg-white border border-white/20 p-0.5">
+              <img src={appLogo} alt="School Manager" className="w-full h-full object-contain" />
+            </span>
+            <span className="text-xl font-extrabold tracking-tight">School Manager</span>
+          </span>
           <div className="flex gap-3">
             {user ? (
               <Link to={dashboardPath} className="px-4 py-2 bg-emerald-600 hover:bg-emerald-500 rounded-xl text-sm font-bold">
@@ -72,8 +78,8 @@ export default function Home() {
           </h1>
           <p className="text-base sm:text-lg text-slate-300 max-w-2xl mx-auto leading-relaxed">
             The all-in-one management portal for Nigerian schools — student records,
-            staff &amp; classes, attendance, CA/Exam scores, report cards, and partner
-            referral commissions. From Nursery to Secondary.
+            staff &amp; classes, attendance, CA/Exam scores, report cards, and secure
+            role-based access. From Nursery to Secondary.
           </p>
           <div className="flex flex-wrap items-center justify-center gap-4 pt-4">
             <Link to="/signup" className="px-8 py-4 btn-gold text-white rounded-2xl text-sm font-bold shadow-xl gold-glow transition">
@@ -146,7 +152,7 @@ export default function Home() {
               <p className="text-slate-300 leading-relaxed text-sm">
                 Student &amp; staff records, class and subject management, daily attendance, CA/Exam
                 scoring, automated PDF report cards, fee tracking, a parent portal, and secure
-                role-based access — plus optional partner referrals earning a guaranteed 15% commission.
+                role-based access.
               </p>
             </div>
           </div>
@@ -184,7 +190,6 @@ export default function Home() {
               ['📝', 'CA & Exam grading', '1st & 2nd C/A + Exam scoring with the Nigerian 20/20/60 format.'],
               ['📄', 'PDF report sheets', 'Generate professional report cards your parents can download.'],
               ['💰', 'Fees & subscriptions', 'Track school fees and paid student capacity per term.'],
-              ['🤝', 'Partner commissions', 'Referrals earn a guaranteed 15% commission on subscriptions.'],
               ['📨', 'Automated emails', 'Verification, welcome, and approval notifications via email.'],
               ['👨‍👩‍👧', 'Parent portal', "Parents see their child's performance and download results."],
               ['🛡️', 'Secure & role-based', 'Super Admin approval workflows and role-based access control.'],
@@ -211,8 +216,13 @@ export default function Home() {
       </section>
 
       {/* Footer */}
-      <footer className="border-t border-slate-900 py-8 text-center text-xs text-slate-500">
-        © {new Date().getFullYear()} School Manager Nigeria. Powered by Firebase.
+      <footer className="border-t border-slate-900 py-10 text-center text-xs text-slate-500">
+        <div className="flex flex-col items-center gap-3">
+          <span className="w-12 h-12 rounded-xl overflow-hidden bg-white border border-slate-800 p-1">
+            <img src={appLogo} alt="School Manager" className="w-full h-full object-contain" />
+          </span>
+          <span>© {new Date().getFullYear()} School Manager Nigeria. Powered by Firebase.</span>
+        </div>
       </footer>
     </div>
   );

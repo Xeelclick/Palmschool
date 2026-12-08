@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import { useSearchParams } from 'react-router-dom';
+import { useSearchParams, Link } from 'react-router-dom';
 import { collection, onSnapshot, query, where, doc, updateDoc, getDocs, getDoc, serverTimestamp, setDoc } from 'firebase/firestore';
 import { httpsCallable } from 'firebase/functions';
 import { db, functions } from '../../firebase';
@@ -130,6 +130,16 @@ export default function AdminDashboard() {
   };
 
   const approveSubscription = async (id: string, s: Subscription) => {
+    // Grant the purchased capacity: increase the school's paid capacity by the
+    // number of students covered by this payment.
+    if (s.schoolId) {
+      const schoolRef = doc(db, 'schools', s.schoolId);
+      const schoolSnap = await getDoc(schoolRef);
+      if (schoolSnap.exists()) {
+        const current = schoolSnap.data().paidCapacity || 0;
+        await updateDoc(schoolRef, { paidCapacity: current + (s.studentCount || 0) });
+      }
+    }
     await updateDoc(doc(db, 'subscriptions', id), {
       status: 'APPROVED',
       amountPaid: s.amountDue,
@@ -256,6 +266,11 @@ export default function AdminDashboard() {
         {profile?.profilePicture && (
           <img src={profile.profilePicture} alt="Admin" className="w-10 h-10 rounded-full border border-slate-200 object-cover" />
         )}
+        <div className="ml-auto">
+          <Link to="/admin/features" className="inline-flex items-center gap-2 px-4 py-2 btn-gold text-white rounded-xl text-sm font-bold shadow-md gold-glow">
+            <span>🎬</span> Feature Showcase
+          </Link>
+        </div>
       </div>
 
       <div className="flex gap-2 mb-6 flex-wrap">{tabs.map(([t, l]) => tabBtn(t, l))}</div>
@@ -414,19 +429,40 @@ export default function AdminDashboard() {
 
       {tab === 'subscriptions' && (
         <div className="space-y-3">
-          <h2 className="text-lg font-bold">Subscription payments awaiting approval</h2>
-          <p className="text-sm text-slate-500">Approving a payment grants the school director full access and triggers any partner commission.</p>
-          {subs.map((s) => (
-            <div key={s.id} className="bg-white border border-slate-200 rounded-2xl p-4 flex flex-wrap items-center justify-between gap-3">
-              <div>
-                <p className="font-semibold">{schoolName(s.schoolId)}</p>
-                <p className="text-sm text-slate-500">{s.studentCount} students • {formatNaira(s.amountDue)} • {s.term} {s.session}</p>
+          <h2 className="text-lg font-bold">Capacity payments awaiting approval</h2>
+          <p className="text-sm text-slate-500">Approving a payment grants the school additional paid capacity. The school cannot enroll more students than its approved capacity.</p>
+          {subs.map((s) => {
+            const sch = schools.find((x) => x.id === s.schoolId);
+            const currentCap = sch?.paidCapacity || 0;
+            const newCap = currentCap + (s.studentCount || 0);
+            return (
+              <div key={s.id} className="bg-white border border-slate-200 rounded-2xl p-4 space-y-3">
+                <div className="flex flex-wrap items-center justify-between gap-3">
+                  <div>
+                    <p className="font-semibold">{schoolName(s.schoolId)}</p>
+                    <p className="text-sm text-slate-500">{s.term} {s.session} • {formatNaira(s.amountDue)}</p>
+                  </div>
+                  <button onClick={() => approveSubscription(s.id, s)} className="px-4 py-2 bg-emerald-600 hover:bg-emerald-500 text-white rounded-xl text-sm font-bold">
+                    Approve & allocate
+                  </button>
+                </div>
+                <div className="grid grid-cols-3 gap-2 text-center text-xs">
+                  <div className="bg-slate-50 border border-slate-200 rounded-xl py-2">
+                    <p className="font-extrabold text-slate-800">{s.studentCount}</p>
+                    <p className="text-slate-500">Students this payment</p>
+                  </div>
+                  <div className="bg-slate-50 border border-slate-200 rounded-xl py-2">
+                    <p className="font-extrabold text-slate-800">{currentCap}</p>
+                    <p className="text-slate-500">Current capacity</p>
+                  </div>
+                  <div className="bg-emerald-50 border border-emerald-200 rounded-xl py-2">
+                    <p className="font-extrabold text-emerald-700">{newCap}</p>
+                    <p className="text-emerald-600">New capacity</p>
+                  </div>
+                </div>
               </div>
-              <button onClick={() => approveSubscription(s.id, s)} className="px-4 py-2 bg-emerald-600 hover:bg-emerald-500 text-white rounded-xl text-sm font-bold">
-                Approve payment
-              </button>
-            </div>
-          ))}
+            );
+          })}
           {subs.length === 0 && <p className="text-slate-500 text-sm">No pending payments.</p>}
         </div>
       )}

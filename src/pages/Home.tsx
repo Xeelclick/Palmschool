@@ -54,7 +54,7 @@ export default function Home() {
     { icon: ClipboardList, title: 'Register students & classes', desc: 'Add students with parent details and organize them into classes.', img: STUDENTS_IMG },
     { icon: GraduationCap, title: 'CA & Exam grading', desc: '1st & 2nd C/A + Exam scoring with the Nigerian 20/20/60 format.', img: CLOUD_IMG },
     { icon: FileText, title: 'PDF report sheets', desc: 'Generate professional report cards your parents can download.', img: GRAD_IMG },
-    { icon: Wallet, title: 'Fees & subscriptions', desc: 'Track school fees and paid student capacity per term.', img: CLOUD_IMG },
+    { icon: Wallet, title: 'Fees & payments', desc: 'Manage school fees and student fee records for each class.', img: CLOUD_IMG },
     { icon: Mail, title: 'Automated emails', desc: 'Verification, welcome, and approval notifications via email.', img: TEACHER_IMG },
     { icon: UserRound, title: 'Parent portal', desc: "Parents see their child's performance and download results.", img: PARENT_IMG },
     { icon: ShieldCheck, title: 'Secure & role-based', desc: 'Super Admin approval workflows and role-based access control.', img: SECURITY_IMG },

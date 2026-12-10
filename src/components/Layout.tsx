@@ -8,9 +8,9 @@ import { useTheme } from '../context/ThemeContext';
 import { School } from '../types';
 import appLogo from '../assets/website-logo.jpg';
 import {
-  LayoutDashboard, ClipboardCheck, Handshake, CreditCard, Building2, UserCog, User,
+  LayoutDashboard, ClipboardCheck, Handshake, Building2, UserCog, User,
   Users, GraduationCap, BookOpen, UserRound, Wallet, CalendarDays, HeartHandshake,
-  FileText, Settings, BadgeCheck, School as SchoolIcon, FileSpreadsheet, type LucideIcon,
+  FileText, Settings, School as SchoolIcon, FileSpreadsheet, type LucideIcon,
 } from 'lucide-react';
 
 function usePortalLock() {
@@ -30,7 +30,6 @@ const NAV: Record<string, NavItem[]> = {
     { label: 'Overview', to: '/admin', active: 'overview', icon: LayoutDashboard },
     { label: 'Approvals', to: '/admin?tab=approvals', active: 'approvals', icon: ClipboardCheck },
     { label: 'Partners', to: '/admin?tab=partners', active: 'partners', icon: Handshake },
-    { label: 'Payments', to: '/admin?tab=subscriptions', active: 'subscriptions', icon: CreditCard },
     { label: 'Schools', to: '/admin?tab=schools', active: 'schools', icon: Building2 },
     { label: 'Administrators', to: '/admin?tab=administrators', active: 'administrators', icon: UserCog },
     { label: 'My Profile', to: '/admin?tab=profile', active: 'profile', icon: User },
@@ -51,7 +50,6 @@ const NAV: Record<string, NavItem[]> = {
     { label: 'Parents', to: '/director?tab=parents', active: 'parents', icon: HeartHandshake },
     { label: 'Reports', to: '/director?tab=reports', active: 'reports', icon: FileText },
     { label: 'Settings', to: '/director?tab=settings', active: 'settings', icon: Settings },
-    { label: 'Subscription', to: '/director?tab=subscription', active: 'subscription', icon: BadgeCheck },
   ],
   TEACHER: [{ label: 'My Classes', to: '/teacher', icon: GraduationCap }],
   FORM_MASTER: [{ label: 'My Class', to: '/formmaster', icon: SchoolIcon }],

@@ -40,10 +40,6 @@ export default function TeacherDashboard() {
     const name = String(fd.get('name') || '').trim();
     const targetClass = selectedClass || assignedClassId;
     if (!name || !targetClass) { setRegErr('Student name and a class are required.'); return; }
-    if (school && (school.studentCount || 0) >= (school.paidCapacity || 0)) {
-      setRegErr(`Capacity reached (${school.studentCount}/${school.paidCapacity}). Ask the Director to increase the plan.`);
-      return;
-    }
     const adm = String(fd.get('admissionNumber') || '').trim()
       || `ADM-${school?.code || 'SCH'}-${String((school?.studentCount || 0) + 1).padStart(4, '0')}`;
     try {

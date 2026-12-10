@@ -9,7 +9,6 @@ import { query, where, getDocs } from 'firebase/firestore';
 import PasswordInput from '../components/PasswordInput';
 import { useSiteBrand } from '../context/SiteBrandContext';
 import appLogo from '../assets/website-logo.jpg';
-import { computeSubscription, formatNaira } from '../lib/fee';
 
 function makeCode(prefix: string) {
   const tail = Math.random().toString(36).slice(2, 8).toUpperCase();
@@ -36,7 +35,6 @@ export default function Signup() {
   const [password, setPassword] = useState('');
   const [schoolName, setSchoolName] = useState('');
   const [schoolCode, setSchoolCode] = useState('');
-  const [studentCount, setStudentCount] = useState('');
   const [error, setError] = useState('');
   const [busy, setBusy] = useState(false);
   const [success, setSuccess] = useState('');
@@ -59,10 +57,6 @@ export default function Signup() {
     const pwErr = validatePassword(password);
     if (pwErr) { setError(pwErr); return; }
     if (role === 'DIRECTOR' && !schoolName.trim()) { setError('Enter your school name.'); return; }
-    if (role === 'DIRECTOR') {
-      const n = Math.floor(Number(studentCount) || 0);
-      if (n <= 0) { setError('Enter how many students you will be managing.'); return; }
-    }
 
     setBusy(true);
     try {
@@ -95,15 +89,11 @@ export default function Signup() {
       //    the director so the Firestore create rule is satisfied.
       if (role === 'DIRECTOR' && auth.currentUser) {
         createdSchoolCode = makeCode('SCH').slice(4);
-        const declaredStudents = Math.floor(Number(studentCount) || 0);
         const schoolRef = await addDoc(collection(db, 'schools'), {
           name: schoolName.trim(),
           code: createdSchoolCode,
           status: 'PENDING',
           inviteToken: makeCode('SCH'),
-          studentCount: 0,
-          paidCapacity: 0,            // granted only after admin approves the first payment
-          declaredStudents,           // how many the director plans to manage
           directorId: auth.currentUser.uid,
           directorName: name,
           directorEmail: email,
@@ -116,28 +106,6 @@ export default function Signup() {
           schoolId,
         });
 
-        // Auto-create the initial subscription for the declared student count
-        // so the admin sees the first payment awaiting approval.
-        const fee = computeSubscription(declaredStudents);
-        // Resolve the referring partner (if the director was referred by one).
-        let partnerId = '';
-        if (referralCode) {
-          const partnerQuery = query(collection(db, 'users'), where('referralCode', '==', referralCode));
-          const partnerSnap = await getDocs(partnerQuery);
-          if (!partnerSnap.empty) partnerId = partnerSnap.docs[0].id;
-        }
-        await addDoc(collection(db, 'subscriptions'), {
-          schoolId,
-          partnerId,
-          term: 'First Term',
-          session: '2025/2026',
-          studentCount: declaredStudents,
-          pricePerHead: fee.pricePerHead,
-          amountDue: fee.amountDue,
-          amountPaid: 0,
-          status: 'PENDING',
-          createdAt: serverTimestamp(),
-        });
       }
 
       await sendEmailVerification(auth.currentUser!);
@@ -193,23 +161,6 @@ export default function Signup() {
           <>
             <input required value={schoolName} onChange={(e) => setSchoolName(e.target.value)} placeholder="School name"
               className="w-full border border-slate-300 rounded-xl px-4 py-2.5 text-sm focus:outline-none focus:ring-2 focus:ring-emerald-500" />
-            <div className="border border-slate-200 rounded-xl p-3 space-y-2">
-              <label className="block text-sm font-medium text-slate-700">How many students will you manage?</label>
-              <input
-                type="number" min={1} required
-                value={studentCount}
-                onChange={(e) => setStudentCount(e.target.value)}
-                placeholder="e.g. 200"
-                className="w-full border border-slate-300 rounded-xl px-4 py-2.5 text-sm focus:outline-none focus:ring-2 focus:ring-emerald-500"
-              />
-              <div className="bg-slate-50 border border-slate-200 rounded-lg p-2.5 text-sm">
-                <div className="flex justify-between">
-                  <span className="text-slate-500">Termly subscription fee</span>
-                  <span className="font-bold text-emerald-700">{formatNaira(computeSubscription(studentCount).amountDue)}</span>
-                </div>
-                <p className="text-[11px] text-slate-400 mt-1">₦100 per student per term. Your school can enroll students up to the paid number.</p>
-              </div>
-            </div>
           </>
         )}
 

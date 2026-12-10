@@ -4,7 +4,6 @@ import { collection, onSnapshot, query, where, doc, getDoc, getDocs, updateDoc, 
 import { db } from '../../firebase';
 import { buildBulkReportPdf } from '../../lib/reportPdf';
 import Layout from '../../components/Layout';
-import FeeCalculator from '../../components/FeeCalculator';
 import AcademicTermsTab from '../../components/director/AcademicTermsTab';
 import SubjectsTab from '../../components/director/SubjectsTab';
 import FeesTab from '../../components/director/FeesTab';
@@ -96,11 +95,6 @@ export default function DirectorDashboard() {
     if (!name || !className) return;
 
     const enrolled = school.studentCount || 0;
-    const capacity = school.paidCapacity || 0;
-    if (enrolled >= capacity) {
-      setStudentError(`Capacity reached (${enrolled}/${capacity}). Please pay for more students from the Subscription tab.`);
-      return;
-    }
 
     const manualAdm = String(fd.get('admissionNumber') || '').trim();
     const admissionNumber = manualAdm || `ADM-${school.code || ''}-${String(enrolled + 1).padStart(4, '0')}`;
@@ -217,7 +211,7 @@ export default function DirectorDashboard() {
       <p className="text-slate-500 text-sm mb-6">{school?.name || 'Loading school…'} • code {school?.code || '—'}</p>
 
       <div className="flex gap-2 mb-6 flex-wrap">
-        {['dashboard', 'staff', 'classes', 'subjects', 'students', 'parents', 'fees', 'terms', 'reports', 'settings', 'subscription'].map((t) => (
+        {['dashboard', 'staff', 'classes', 'subjects', 'students', 'parents', 'fees', 'terms', 'reports', 'settings'].map((t) => (
           <button key={t} onClick={() => setParams({ tab: t })}
             className={`px-4 py-2 rounded-xl text-sm font-bold ${tab === t ? 'bg-slate-900 text-white' : 'bg-white border border-slate-300 text-slate-600'}`}>
             {t}
@@ -300,23 +294,7 @@ export default function DirectorDashboard() {
           <div className="bg-white border border-slate-200 rounded-2xl p-5">
             <div className="flex items-center justify-between mb-3">
               <h2 className="text-lg font-bold">Add student</h2>
-              <span className={`px-3 py-1 rounded-full text-xs font-bold ${(school.studentCount || 0) >= (school.paidCapacity || 0) ? 'bg-red-100 text-red-700' : 'bg-emerald-100 text-emerald-700'}`}>
-                {(school.studentCount || 0)} / {(school.paidCapacity || 0)} paid
-              </span>
             </div>
-            <p className="text-xs text-slate-500 mb-3">You can only enroll up to your paid capacity ({school.paidCapacity || 0} students).</p>
-
-            {(school.studentCount || 0) >= (school.paidCapacity || 0) ? (
-              <div className="bg-amber-50 border border-amber-200 rounded-xl p-3 mb-3">
-                <p className="text-xs font-semibold text-amber-800">Capacity reached</p>
-                <p className="text-xs text-amber-700 mt-0.5">You've enrolled all {school.studentCount || 0} students you've paid for. To add more, request additional space below.</p>
-                <button onClick={() => setParams({ tab: 'subscription' })} className="mt-2 px-4 py-2 bg-emerald-600 hover:bg-emerald-500 text-white rounded-xl text-sm font-bold">
-                  Request more space
-                </button>
-              </div>
-            ) : (
-              <p className="text-xs text-slate-500 mb-3">You can only enroll up to your paid capacity ({school.paidCapacity || 0} students).</p>
-            )}
 
             {studentError && <p className="text-sm text-red-600 bg-red-50 border border-red-200 rounded-lg p-2 mb-3">{studentError}</p>}
 
@@ -475,7 +453,6 @@ export default function DirectorDashboard() {
         </div>
       )}
 
-      {tab === 'subscription' && school && <FeeCalculator school={school} />}
     </Layout>
   );
 }

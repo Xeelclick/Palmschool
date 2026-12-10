@@ -26,7 +26,7 @@ const OVERVIEW_META = [
 
 const adminCreateUserFn = httpsCallable(functions, 'adminCreateUser');
 
-type Tab = 'overview' | 'approvals' | 'partners' | 'subscriptions' | 'schools' | 'administrators' | 'profile' | 'control';
+type Tab = 'overview' | 'approvals' | 'partners' | 'schools' | 'administrators' | 'profile' | 'control';
 
 interface Drill {
   classes: { id: string; name: string; [k: string]: any }[];
@@ -44,7 +44,6 @@ export default function AdminDashboard() {
   const [partners, setPartners] = useState<UserProfile[]>([]);
   const [commissions, setCommissions] = useState<Commission[]>([]);
   const [schools, setSchools] = useState<School[]>([]);
-  const [subs, setSubs] = useState<Subscription[]>([]);
   const [admins, setAdmins] = useState<UserProfile[]>([]);
 
   // overview stats
@@ -133,12 +132,6 @@ export default function AdminDashboard() {
   useEffect(() => {
     return onSnapshot(collection(db, 'schools'), (snap) =>
       setSchools(snap.docs.map((d) => ({ id: d.id, ...d.data() } as School))));
-  }, []);
-
-  useEffect(() => {
-    const q = query(collection(db, 'subscriptions'), where('status', '==', 'PENDING'));
-    return onSnapshot(q, (snap) =>
-      setSubs(snap.docs.map((d) => ({ id: d.id, ...d.data() } as Subscription))));
   }, []);
 
   useEffect(() => {
@@ -284,7 +277,6 @@ export default function AdminDashboard() {
     ['overview', 'Overview'],
     ['approvals', 'Approvals'],
     ['partners', 'Partners'],
-    ['subscriptions', 'Payments'],
     ['schools', 'Schools'],
     ['administrators', 'Administrators'],
     ['profile', 'My Profile'],
@@ -468,45 +460,6 @@ export default function AdminDashboard() {
         </div>
       )}
 
-      {tab === 'subscriptions' && (
-        <div className="space-y-3">
-          <h2 className="text-lg font-bold">Capacity payments awaiting approval</h2>
-          <p className="text-sm text-slate-500">Approving a payment grants the school additional paid capacity. The school cannot enroll more students than its approved capacity.</p>
-          {subs.map((s) => {
-            const sch = schools.find((x) => x.id === s.schoolId);
-            const currentCap = sch?.paidCapacity || 0;
-            const newCap = currentCap + (s.studentCount || 0);
-            return (
-              <div key={s.id} className="bg-white border border-slate-200 rounded-2xl p-4 space-y-3">
-                <div className="flex flex-wrap items-center justify-between gap-3">
-                  <div>
-                    <p className="font-semibold">{schoolName(s.schoolId)}</p>
-                    <p className="text-sm text-slate-500">{s.term} {s.session} • {formatNaira(s.amountDue)}</p>
-                  </div>
-                  <button onClick={() => approveSubscription(s.id, s)} className="px-4 py-2 bg-emerald-600 hover:bg-emerald-500 text-white rounded-xl text-sm font-bold">
-                    Approve & allocate
-                  </button>
-                </div>
-                <div className="grid grid-cols-3 gap-2 text-center text-xs">
-                  <div className="bg-slate-50 border border-slate-200 rounded-xl py-2">
-                    <p className="font-extrabold text-slate-800">{s.studentCount}</p>
-                    <p className="text-slate-500">Students this payment</p>
-                  </div>
-                  <div className="bg-slate-50 border border-slate-200 rounded-xl py-2">
-                    <p className="font-extrabold text-slate-800">{currentCap}</p>
-                    <p className="text-slate-500">Current capacity</p>
-                  </div>
-                  <div className="bg-emerald-50 border border-emerald-200 rounded-xl py-2">
-                    <p className="font-extrabold text-emerald-700">{newCap}</p>
-                    <p className="text-emerald-600">New capacity</p>
-                  </div>
-                </div>
-              </div>
-            );
-          })}
-          {subs.length === 0 && <p className="text-slate-500 text-sm">No pending payments.</p>}
-        </div>
-      )}
 
       {tab === 'schools' && (
         <div className="space-y-4">

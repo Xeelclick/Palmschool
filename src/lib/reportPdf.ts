@@ -33,13 +33,30 @@ export interface ReportScore {
 }
 
 function drawLogo(pdf: jsPDF, logoUrl: string | undefined) {
-  if (!logoUrl || !logoUrl.startsWith('data:image')) return;
-  try {
-    const format = logoUrl.includes('image/jpeg') ? 'JPEG' : 'PNG';
-    pdf.addImage(logoUrl, format, 14, 12, 20, 20);
-  } catch {
-    /* ignore broken logo */
+  if (logoUrl && logoUrl.startsWith('data:image')) {
+    try {
+      const format = logoUrl.includes('image/jpeg') ? 'JPEG' : 'PNG';
+      pdf.addImage(logoUrl, format, 14, 12, 20, 20);
+      return;
+    } catch {
+      /* fall through to emblem */
+    }
   }
+  // Professional fallback emblem (vector) when the school has no logo.
+  const x = 14, y = 12, s = 20;
+  pdf.setLineWidth(0.6);
+  pdf.setDrawColor(212, 169, 65); // gold
+  pdf.setFillColor(10, 22, 40);   // navy
+  pdf.roundedRect(x, y, s, s, 2.5, 2.5, 'FD');
+  // Graduation cap: mortarboard + tassel
+  pdf.setFillColor(212, 169, 65);
+  pdf.triangle(x + s * 0.18, y + s * 0.42, x + s * 0.82, y + s * 0.42, x + s * 0.5, y + s * 0.24);
+  pdf.setLineWidth(0.8);
+  pdf.setDrawColor(212, 169, 65);
+  pdf.line(x + s * 0.32, y + s * 0.44, x + s * 0.32, y + s * 0.62);
+  pdf.line(x + s * 0.68, y + s * 0.44, x + s * 0.68, y + s * 0.62);
+  pdf.line(x + s * 0.32, y + s * 0.62, x + s * 0.68, y + s * 0.62);
+  pdf.line(x + s * 0.68, y + s * 0.56, x + s * 0.78, y + s * 0.5);
 }
 
 /** Draw a single student's A4 report sheet. Starts on the given page. */

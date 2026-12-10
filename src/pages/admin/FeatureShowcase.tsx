@@ -385,7 +385,7 @@ export default function FeatureShowcase() {
           <div className="flex flex-wrap items-center justify-between gap-4">
             <div>
               <div className="text-[11px] font-bold uppercase tracking-wider text-gold">Client Demo Mode</div>
-              <h1 className="text-2xl sm:text-3xl font-black mt-1">School Manager — Features</h1>
+              <h1 className="text-2xl sm:text-3xl font-black mt-1">Palmschool — Features</h1>
               <p className="text-slate-300 text-sm mt-1 max-w-2xl">
                 A guided tour of everything the platform does. Use this page to present the app to
                 prospective schools — every feature includes a live-style preview.

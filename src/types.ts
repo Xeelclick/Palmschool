@@ -1,4 +1,4 @@
-// Central shared types for School Manager.
+// Central shared types for Palmschool.
 
 export type Role =
   | 'SUPER_ADMIN'

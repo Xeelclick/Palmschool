@@ -6,7 +6,7 @@
  */
 export const ADMIN_WHATSAPP_NUMBER = '2348148467336';
 
-const DEFAULT_MESSAGE = "Hello! I'd like to share feedback about School Manager.";
+const DEFAULT_MESSAGE = "Hello! I'd like to share feedback about Palmschool.";
 
 /** Build a wa.me chat link for the admin. */
 export function whatsappLink(message: string = DEFAULT_MESSAGE): string {

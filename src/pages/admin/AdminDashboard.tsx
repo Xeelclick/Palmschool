@@ -8,8 +8,9 @@ import { UserProfile, Commission, School, Subscription } from '../../types';
 import { formatNaira } from '../../lib/fee';
 import { fileToDataUrl } from '../../lib/image';
 import { useAuth } from '../../context/AuthContext';
+import { useSiteBrand } from '../../context/SiteBrandContext';
 import {
-  Building2, UserCog, Users, HeartHandshake, Handshake, UserRound, ClipboardCheck, CreditCard,
+  Building2, UserCog, Users, HeartHandshake, Handshake, UserRound, ClipboardCheck, CreditCard, ImageIcon,
 } from 'lucide-react';
 
 const OVERVIEW_META = [
@@ -60,6 +61,23 @@ export default function AdminDashboard() {
   // portal lock
   const [portalLocked, setPortalLocked] = useState(false);
   const [lockBusy, setLockBusy] = useState(false);
+
+  // site logo
+  const { logoUrl: siteLogoUrl, uploading: logoUploading, uploadLogo } = useSiteBrand();
+  const [logoMsg, setLogoMsg] = useState<{ ok: boolean; text: string } | null>(null);
+
+  const onSiteLogo = async (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    if (!file) return;
+    setLogoMsg(null);
+    try {
+      const dataUrl = await fileToDataUrl(file, 512);
+      await uploadLogo(dataUrl);
+      setLogoMsg({ ok: true, text: 'Website logo updated. It now appears across the site.' });
+    } catch {
+      setLogoMsg({ ok: false, text: 'Could not update logo. Try a smaller image.' });
+    }
+  };
 
   useEffect(() => {
     getDoc(doc(db, 'settings', 'portal')).then((s) => {
@@ -614,6 +632,26 @@ export default function AdminDashboard() {
 
       {tab === 'control' && (
         <div className="space-y-6 max-w-2xl">
+          <div className="bg-white border border-slate-200 rounded-2xl p-6">
+            <h2 className="text-lg font-bold flex items-center gap-2"><ImageIcon size={18} /> Website logo</h2>
+            <p className="text-sm text-slate-500 mt-1">
+              This logo appears on the landing page, login/signup, the sidebar, and PDF report sheets.
+            </p>
+            <div className="flex items-center gap-5 mt-4">
+              <div className="w-20 h-20 rounded-2xl overflow-hidden bg-white border border-slate-200 p-1.5 shadow-sm">
+                <img src={siteLogoUrl} alt="Current site logo" className="w-full h-full object-contain" />
+              </div>
+              <div className="space-y-2">
+                <label className="inline-block px-4 py-2 bg-slate-900 text-white rounded-xl text-sm font-bold cursor-pointer hover:bg-slate-800 transition">
+                  {logoUploading ? 'Uploading…' : 'Upload logo'}
+                  <input type="file" accept="image/*" className="hidden" onChange={onSiteLogo} disabled={logoUploading} />
+                </label>
+                <p className="text-xs text-slate-400">PNG/JPG, square works best. Shown at up to 512px.</p>
+              </div>
+            </div>
+            {logoMsg && <p className={`text-sm mt-3 ${logoMsg.ok ? 'text-emerald-700' : 'text-red-600'}`}>{logoMsg.text}</p>}
+          </div>
+
           <div className="bg-white border border-slate-200 rounded-2xl p-6">
             <div className="flex items-center justify-between gap-4">
               <div>

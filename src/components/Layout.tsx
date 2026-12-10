@@ -101,10 +101,10 @@ export default function Layout({ children }: { children: ReactNode }) {
         {/* Platform logo mark */}
         <div className="p-4 border-b gold-divider bg-black/20 flex items-center gap-3">
           <div className="w-11 h-11 rounded-xl overflow-hidden bg-white border border-gold/40 p-0.5 shrink-0">
-            <img src={appLogo} alt="School Manager" className="w-full h-full object-contain rounded-lg" />
+            <img src={siteLogoUrl || appLogo} alt="Palmschool" className="w-full h-full object-contain rounded-lg" />
           </div>
           <div className="overflow-hidden">
-            <p className="text-sm font-black text-white leading-tight">School Manager</p>
+            <p className="text-sm font-black text-white leading-tight">Palmschool</p>
             <p className="text-[10px] uppercase tracking-wider text-gold font-semibold">National Registry</p>
           </div>
         </div>

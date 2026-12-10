@@ -7,6 +7,7 @@ import { useAuth } from '../context/AuthContext';
 import { getReferralCode } from '../lib/referral';
 import { query, where, getDocs } from 'firebase/firestore';
 import PasswordInput from '../components/PasswordInput';
+import { useSiteBrand } from '../context/SiteBrandContext';
 import appLogo from '../assets/website-logo.jpg';
 import { computeSubscription, formatNaira } from '../lib/fee';
 
@@ -26,6 +27,7 @@ const ROLE_OPTIONS: { role: SignupRole; icon: string; label: string; hint: strin
 export default function Signup() {
   const navigate = useNavigate();
   const { createUser } = useAuth();
+  const { logoUrl: siteLogoUrl } = useSiteBrand();
 
   const [role, setRole] = useState<SignupRole>('DIRECTOR');
   const [name, setName] = useState('');
@@ -156,11 +158,11 @@ export default function Signup() {
       <form onSubmit={submit} className="bg-white rounded-3xl shadow-2xl border border-slate-100 p-8 w-full max-w-md space-y-4 relative">
         <div className="flex flex-col items-center text-center gap-2">
           <div className="w-14 h-14 rounded-2xl overflow-hidden bg-white border border-slate-200 p-1">
-            <img src={appLogo} alt="School Manager" className="w-full h-full object-contain" />
+            <img src={siteLogoUrl || appLogo} alt="Palmschool" className="w-full h-full object-contain" />
           </div>
           <div>
             <h1 className="text-2xl font-extrabold">Create an account</h1>
-            <p className="text-sm text-slate-500">Choose how you'll use School Manager.</p>
+            <p className="text-sm text-slate-500">Choose how you'll use Palmschool.</p>
           </div>
         </div>
 

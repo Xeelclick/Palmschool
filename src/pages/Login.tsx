@@ -3,6 +3,7 @@ import { useNavigate, Link } from 'react-router-dom';
 import { signInWithEmailAndPassword } from 'firebase/auth';
 import { auth } from '../firebase';
 import { useAuth } from '../context/AuthContext';
+import { useSiteBrand } from '../context/SiteBrandContext';
 import PasswordInput from '../components/PasswordInput';
 import appLogo from '../assets/website-logo.jpg';
 import { ShieldCheck, Sparkles } from 'lucide-react';
@@ -11,6 +12,7 @@ const LOGIN_IMG = 'https://images.unsplash.com/photo-1524178232363-1fb2b075b655?
 
 export default function Login() {
   const { profile, googleSignIn } = useAuth();
+  const { logoUrl: siteLogoUrl } = useSiteBrand();
   const navigate = useNavigate();
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
@@ -47,7 +49,7 @@ export default function Login() {
         <div className="relative z-10 flex flex-col justify-between p-10 h-full">
           <div className="flex items-center gap-3">
             <span className="w-11 h-11 rounded-xl overflow-hidden bg-white border border-white/20 p-0.5 shadow-lg">
-              <img src={appLogo} alt="School Manager" className="w-full h-full object-contain" />
+              <img src={siteLogoUrl || appLogo} alt="Palmschool" className="w-full h-full object-contain" />
             </span>
             <span className="text-lg font-extrabold text-white">School <span className="text-gold">Manager</span></span>
           </div>
@@ -73,7 +75,7 @@ export default function Login() {
         <form onSubmit={submit} className="bg-white rounded-3xl shadow-2xl p-8 w-full max-w-sm space-y-4 border border-slate-100">
           <div className="flex flex-col items-center text-center gap-2">
             <div className="w-14 h-14 rounded-2xl overflow-hidden bg-white border border-slate-200 p-1 shadow-md">
-              <img src={appLogo} alt="School Manager" className="w-full h-full object-contain" />
+              <img src={siteLogoUrl || appLogo} alt="Palmschool" className="w-full h-full object-contain" />
             </div>
             <h1 className="text-2xl font-extrabold text-slate-900">Welcome back</h1>
             <p className="text-sm text-slate-500">Log in to continue to your dashboard</p>

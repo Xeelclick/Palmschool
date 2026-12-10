@@ -2,9 +2,11 @@ import { useState } from 'react';
 import { Link } from 'react-router-dom';
 import { sendPasswordResetEmail } from 'firebase/auth';
 import { auth } from '../firebase';
+import { useSiteBrand } from '../context/SiteBrandContext';
 import appLogo from '../assets/website-logo.jpg';
 
 export default function ForgotPassword() {
+  const { logoUrl: siteLogoUrl } = useSiteBrand();
   const [email, setEmail] = useState('');
   const [error, setError] = useState('');
   const [sent, setSent] = useState(false);
@@ -33,7 +35,7 @@ export default function ForgotPassword() {
       <div className="bg-white rounded-2xl shadow-sm border border-slate-200 p-8 w-full max-w-sm space-y-4">
         <div className="flex flex-col items-center text-center gap-2">
           <div className="w-14 h-14 rounded-2xl overflow-hidden bg-white border border-slate-200 p-1">
-            <img src={appLogo} alt="School Manager" className="w-full h-full object-contain" />
+            <img src={siteLogoUrl || appLogo} alt="Palmschool" className="w-full h-full object-contain" />
           </div>
           <div>
             <h1 className="text-2xl font-extrabold">Reset password</h1>

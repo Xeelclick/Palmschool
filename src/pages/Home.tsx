@@ -2,6 +2,7 @@ import { useEffect } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import { useAuth } from '../context/AuthContext';
 import { useTheme } from '../context/ThemeContext';
+import { useSiteBrand } from '../context/SiteBrandContext';
 import appLogo from '../assets/website-logo.jpg';
 import {
   School as SchoolIcon, Users, UserRound, ClipboardList, GraduationCap,
@@ -21,6 +22,7 @@ const SECURITY_IMG = 'https://images.unsplash.com/photo-1627423894921-c55a18a2de
 export default function Home() {
   const { user, profile } = useAuth();
   const { theme, toggleTheme } = useTheme();
+  const { logoUrl: siteLogoUrl } = useSiteBrand();
   const navigate = useNavigate();
 
   useEffect(() => {
@@ -65,7 +67,7 @@ export default function Home() {
         <div className="max-w-7xl mx-auto flex items-center justify-between px-5 py-3.5">
           <span className="flex items-center gap-2.5">
             <span className="w-9 h-9 rounded-xl overflow-hidden bg-white border border-slate-200 dark:border-white/20 p-0.5 shadow-lg">
-              <img src={appLogo} alt="School Manager" className="w-full h-full object-contain" />
+              <img src={siteLogoUrl || appLogo} alt="Palmschool" className="w-full h-full object-contain" />
             </span>
             <span className="text-lg font-extrabold tracking-tight text-slate-900 dark:text-white">
               School <span className="text-gold">Manager</span>
@@ -185,10 +187,10 @@ export default function Home() {
         <div className="max-w-7xl mx-auto px-4 space-y-10">
           <div className="text-center space-y-3">
             <div className="inline-flex items-center gap-2 text-gold font-black text-sm uppercase tracking-wider">
-              <Sparkles size={18} /> About School Manager
+              <Sparkles size={18} /> About Palmschool
             </div>
             <p className="text-slate-500 dark:text-slate-400 text-sm max-w-3xl mx-auto leading-relaxed">
-              School Manager is an all-in-one digital platform built specifically for Nigerian schools.
+              Palmschool is an all-in-one digital platform built specifically for Nigerian schools.
               It replaces piles of paper registers, scattered spreadsheets, and manual grading with one
               secure, easy-to-use system — so directors, teachers, and parents can all stay in sync.
             </p>
@@ -255,9 +257,9 @@ export default function Home() {
       <footer className="border-t border-slate-200 dark:border-white/5 py-10 text-center text-xs text-slate-500 dark:text-slate-500">
         <div className="flex flex-col items-center gap-3">
           <span className="w-12 h-12 rounded-xl overflow-hidden bg-white border border-slate-200 dark:border-slate-800 p-1">
-            <img src={appLogo} alt="School Manager" className="w-full h-full object-contain" />
+            <img src={siteLogoUrl || appLogo} alt="Palmschool" className="w-full h-full object-contain" />
           </span>
-          <span>© {new Date().getFullYear()} School Manager Nigeria.</span>
+          <span>© {new Date().getFullYear()} Palmschool Nigeria.</span>
         </div>
       </footer>
     </div>

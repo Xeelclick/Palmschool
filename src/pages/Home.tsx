@@ -221,7 +221,7 @@ export default function Home() {
           <span className="w-12 h-12 rounded-xl overflow-hidden bg-white border border-slate-800 p-1">
             <img src={appLogo} alt="School Manager" className="w-full h-full object-contain" />
           </span>
-          <span>© {new Date().getFullYear()} School Manager Nigeria. Powered by Firebase.</span>
+          <span>© {new Date().getFullYear()} School Manager Nigeria.</span>
         </div>
       </footer>
     </div>

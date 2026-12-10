@@ -79,6 +79,26 @@ body {
   color: var(--gold-500);
 }
 
+.gold-gradient-text {
+  background: linear-gradient(90deg, var(--gold-400) 0%, var(--gold-500) 45%, var(--gold-300) 100%);
+  -webkit-background-clip: text;
+  background-clip: text;
+  -webkit-text-fill-color: transparent;
+  color: transparent;
+}
+
+.gold-gradient-icon {
+  background: linear-gradient(135deg, var(--gold-400) 0%, var(--gold-600) 100%);
+  color: var(--navy-950);
+}
+
+.stat-value {
+  color: #0f172a;
+}
+[data-theme="dark"] .stat-value {
+  color: #f8fafc;
+}
+
 .bg-gold {
   background: var(--gold-500);
 }

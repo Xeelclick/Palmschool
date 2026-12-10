@@ -8,6 +8,20 @@ import { UserProfile, Commission, School, Subscription } from '../../types';
 import { formatNaira } from '../../lib/fee';
 import { fileToDataUrl } from '../../lib/image';
 import { useAuth } from '../../context/AuthContext';
+import {
+  Building2, UserCog, Users, HeartHandshake, Handshake, UserRound, ClipboardCheck, CreditCard,
+} from 'lucide-react';
+
+const OVERVIEW_META = [
+  { icon: Building2, label: 'Schools' },
+  { icon: UserCog, label: 'Directors' },
+  { icon: Users, label: 'Teachers' },
+  { icon: HeartHandshake, label: 'Parents' },
+  { icon: Handshake, label: 'Partners' },
+  { icon: UserRound, label: 'Students' },
+  { icon: ClipboardCheck, label: 'Pending approvals' },
+  { icon: CreditCard, label: 'Pending payments' },
+] as const;
 
 const adminCreateUserFn = httpsCallable(functions, 'adminCreateUser');
 
@@ -281,20 +295,29 @@ export default function AdminDashboard() {
             <h2 className="text-lg font-bold mb-3">Platform overview</h2>
             <div className="grid grid-cols-2 md:grid-cols-4 gap-3">
               {[
-                ['Schools', schools.length],
-                ['Directors', roleCounts['DIRECTOR'] || 0],
-                ['Teachers', roleCounts['TEACHER'] || 0],
-                ['Parents', roleCounts['PARENT'] || 0],
-                ['Partners', roleCounts['PARTNER'] || 0],
-                ['Students', totalStudents],
-                ['Pending approvals', pendingUsers.length],
-                ['Pending payments', subs.length],
-              ].map(([label, val]) => (
-                <div key={label as string} className="bg-white border border-slate-200 rounded-2xl p-4">
-                  <p className="text-3xl font-extrabold text-slate-900">{String(val)}</p>
-                  <p className="text-sm text-slate-500">{label}</p>
-                </div>
-              ))}
+                schools.length,
+                roleCounts['DIRECTOR'] || 0,
+                roleCounts['TEACHER'] || 0,
+                roleCounts['PARENT'] || 0,
+                roleCounts['PARTNER'] || 0,
+                totalStudents,
+                pendingUsers.length,
+                subs.length,
+              ].map((val, i) => {
+                const meta = OVERVIEW_META[i];
+                const Icon = meta.icon;
+                return (
+                  <div key={meta.label} className="royal-card p-4 flex items-start gap-3 hover:-translate-y-0.5 transition-all duration-200">
+                    <div className="w-11 h-11 rounded-xl gold-gradient-icon flex items-center justify-center shrink-0 shadow-md">
+                      <Icon size={20} strokeWidth={2.3} />
+                    </div>
+                    <div>
+                      <p className="text-3xl font-extrabold stat-value leading-none">{String(val)}</p>
+                      <p className="text-xs text-slate-500 mt-1">{meta.label}</p>
+                    </div>
+                  </div>
+                );
+              })}
             </div>
           </div>
 

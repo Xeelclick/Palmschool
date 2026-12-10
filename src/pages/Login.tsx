@@ -5,6 +5,9 @@ import { auth } from '../firebase';
 import { useAuth } from '../context/AuthContext';
 import PasswordInput from '../components/PasswordInput';
 import appLogo from '../assets/website-logo.jpg';
+import { ShieldCheck, Sparkles } from 'lucide-react';
+
+const LOGIN_IMG = 'https://images.unsplash.com/photo-1524178232363-1fb2b075b655?w=1200&q=80&auto=format&fit=crop';
 
 export default function Login() {
   const { profile, googleSignIn } = useAuth();
@@ -36,48 +39,80 @@ export default function Login() {
   };
 
   return (
-    <div className="min-h-screen flex items-center justify-center bg-slate-50 px-4">
-      <form onSubmit={submit} className="bg-white rounded-2xl shadow-sm border border-slate-200 p-8 w-full max-w-sm space-y-4">
-        <div className="flex flex-col items-center text-center gap-2">
-          <div className="w-14 h-14 rounded-2xl overflow-hidden bg-white border border-slate-200 p-1">
-            <img src={appLogo} alt="School Manager" className="w-full h-full object-contain" />
+    <div className="min-h-screen flex bg-slate-950">
+      {/* Left — cinematic brand panel */}
+      <div className="hidden lg:flex w-1/2 relative overflow-hidden">
+        <img src={LOGIN_IMG} alt="" className="absolute inset-0 w-full h-full object-cover" />
+        <div className="absolute inset-0 bg-gradient-to-t from-slate-950 via-slate-950/40 to-slate-950/20" />
+        <div className="relative z-10 flex flex-col justify-between p-10 h-full">
+          <div className="flex items-center gap-3">
+            <span className="w-11 h-11 rounded-xl overflow-hidden bg-white border border-white/20 p-0.5 shadow-lg">
+              <img src={appLogo} alt="School Manager" className="w-full h-full object-contain" />
+            </span>
+            <span className="text-lg font-extrabold text-white">School <span className="text-gold">Manager</span></span>
           </div>
-          <h1 className="text-2xl font-extrabold">Welcome back</h1>
+          <div className="space-y-4">
+            <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-white/10 backdrop-blur border border-white/15 text-gold text-xs font-semibold">
+              <Sparkles size={14} /> Nigerian Schools Management System
+            </div>
+            <h2 className="text-4xl font-black text-white leading-tight">
+              Run your school like<br /> <span className="gold-gradient-text">a modern institution.</span>
+            </h2>
+            <p className="text-slate-300 text-sm max-w-sm leading-relaxed">
+              Attendance, scores, report cards, fees, and parent access — all in one secure portal.
+            </p>
+            <div className="flex items-center gap-2 text-slate-400 text-xs">
+              <ShieldCheck size={16} className="text-gold" /> Secure role-based access
+            </div>
+          </div>
         </div>
-        {error && <p className="text-sm text-red-600">{error}</p>}
-        <input type="email" required value={email} onChange={(e) => setEmail(e.target.value)} placeholder="Email"
-          className="w-full border border-slate-300 rounded-xl px-4 py-2.5 text-sm focus:outline-none focus:ring-2 focus:ring-emerald-500" />
-        <PasswordInput required value={password} onChange={(e) => setPassword(e.target.value)} placeholder="Password" />
-        <div className="text-right -mt-1">
-          <Link className="text-xs text-emerald-600 font-semibold hover:underline" to="/forgot-password">Forgot password?</Link>
-        </div>
-        <button disabled={loading} className="w-full bg-emerald-600 hover:bg-emerald-500 disabled:opacity-50 text-white font-bold py-3 rounded-xl text-sm">
-          {loading ? 'Signing in…' : 'Log in'}
-        </button>
+      </div>
 
-        <div className="flex items-center gap-2 text-xs text-slate-400">
-          <span className="flex-1 h-px bg-slate-200" /> OR <span className="flex-1 h-px bg-slate-200" />
-        </div>
+      {/* Right — login form */}
+      <div className="flex-1 flex items-center justify-center px-4 py-10">
+        <form onSubmit={submit} className="bg-white rounded-3xl shadow-2xl p-8 w-full max-w-sm space-y-4 border border-slate-100">
+          <div className="flex flex-col items-center text-center gap-2">
+            <div className="w-14 h-14 rounded-2xl overflow-hidden bg-white border border-slate-200 p-1 shadow-md">
+              <img src={appLogo} alt="School Manager" className="w-full h-full object-contain" />
+            </div>
+            <h1 className="text-2xl font-extrabold text-slate-900">Welcome back</h1>
+            <p className="text-sm text-slate-500">Log in to continue to your dashboard</p>
+          </div>
+          {error && <p className="text-sm text-red-600 bg-red-50 border border-red-200 rounded-lg p-2">{error}</p>}
+          <input type="email" required value={email} onChange={(e) => setEmail(e.target.value)} placeholder="Email"
+            className="w-full border border-slate-300 rounded-xl px-4 py-2.5 text-sm focus:outline-none focus:ring-2 focus:ring-gold/60 focus:border-gold transition" />
+          <PasswordInput required value={password} onChange={(e) => setPassword(e.target.value)} placeholder="Password" />
+          <div className="text-right -mt-1">
+            <Link className="text-xs text-gold font-semibold hover:underline" to="/forgot-password">Forgot password?</Link>
+          </div>
+          <button disabled={loading} className="w-full btn-gold text-navy-950 disabled:opacity-50 font-bold py-3 rounded-xl text-sm shadow-lg gold-glow transition hover:-translate-y-0.5">
+            {loading ? 'Signing in…' : 'Log in'}
+          </button>
 
-        <button
-          type="button"
-          onClick={async () => {
-            try {
-              await googleSignIn();
-              navigate('/');
-            } catch (err: any) {
-              setError(err.message || 'Google sign-in failed.');
-            }
-          }}
-          className="w-full bg-white border border-slate-300 hover:bg-slate-50 text-slate-700 font-bold py-3 rounded-xl text-sm"
-        >
-          Continue with Google
-        </button>
+          <div className="flex items-center gap-2 text-xs text-slate-400">
+            <span className="flex-1 h-px bg-slate-200" /> OR <span className="flex-1 h-px bg-slate-200" />
+          </div>
 
-        <p className="text-sm text-slate-500 text-center">
-          No account? <Link className="text-emerald-600 font-semibold" to="/signup">Register</Link>
-        </p>
-      </form>
+          <button
+            type="button"
+            onClick={async () => {
+              try {
+                await googleSignIn();
+                navigate('/');
+              } catch (err: any) {
+                setError(err.message || 'Google sign-in failed.');
+              }
+            }}
+            className="w-full bg-white border border-slate-300 hover:bg-slate-50 text-slate-700 font-bold py-3 rounded-xl text-sm transition"
+          >
+            Continue with Google
+          </button>
+
+          <p className="text-sm text-slate-500 text-center">
+            No account? <Link className="text-gold font-semibold" to="/signup">Register</Link>
+          </p>
+        </form>
+      </div>
     </div>
   );
 }

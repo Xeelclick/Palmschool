@@ -150,8 +150,10 @@ export default function Signup() {
   };
 
   return (
-    <div className="min-h-screen flex items-center justify-center bg-slate-50 px-4 py-8">
-      <form onSubmit={submit} className="bg-white rounded-2xl shadow-sm border border-slate-200 p-8 w-full max-w-md space-y-4">
+    <div className="min-h-screen flex items-center justify-center bg-slate-950 px-4 py-8 relative overflow-hidden">
+      <div className="absolute -top-32 -right-32 w-96 h-96 bg-gold/10 rounded-full blur-[100px] pointer-events-none" />
+      <div className="absolute -bottom-32 -left-32 w-96 h-96 bg-emerald-500/10 rounded-full blur-[100px] pointer-events-none" />
+      <form onSubmit={submit} className="bg-white rounded-3xl shadow-2xl border border-slate-100 p-8 w-full max-w-md space-y-4 relative">
         <div className="flex flex-col items-center text-center gap-2">
           <div className="w-14 h-14 rounded-2xl overflow-hidden bg-white border border-slate-200 p-1">
             <img src={appLogo} alt="School Manager" className="w-full h-full object-contain" />
@@ -221,7 +223,7 @@ export default function Signup() {
         <PasswordInput required value={password} onChange={(e) => setPassword(e.target.value)} placeholder="Password" />
         <p className="text-[11px] text-slate-400 -mt-1">Use 8+ characters with uppercase & lowercase letters, a number, and a special character (e.g. !@#$%).</p>
 
-        <button disabled={busy} className="w-full bg-emerald-600 hover:bg-emerald-500 disabled:opacity-50 text-white font-bold py-3 rounded-xl text-sm">
+        <button disabled={busy} className="w-full btn-gold text-navy-950 disabled:opacity-50 font-bold py-3 rounded-xl text-sm shadow-lg gold-glow transition hover:-translate-y-0.5">
           {busy ? 'Creating account…' : 'Sign up'}
         </button>
 

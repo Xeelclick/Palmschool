@@ -7,6 +7,11 @@ import { useAuth } from '../context/AuthContext';
 import { useTheme } from '../context/ThemeContext';
 import { School } from '../types';
 import appLogo from '../assets/website-logo.jpg';
+import {
+  LayoutDashboard, ClipboardCheck, Handshake, CreditCard, Building2, UserCog, User,
+  Users, GraduationCap, BookOpen, UserRound, Wallet, CalendarDays, HeartHandshake,
+  FileText, Settings, BadgeCheck, School as SchoolIcon, FileSpreadsheet, type LucideIcon,
+} from 'lucide-react';
 
 function usePortalLock() {
   const [locked, setLocked] = useState(false);
@@ -18,42 +23,42 @@ function usePortalLock() {
   return locked;
 }
 
-type NavItem = { label: string; to: string; active?: string };
+type NavItem = { label: string; to: string; active?: string; icon: LucideIcon };
 
 const NAV: Record<string, NavItem[]> = {
   SUPER_ADMIN: [
-    { label: 'Overview', to: '/admin', active: 'overview' },
-    { label: 'Approvals', to: '/admin?tab=approvals', active: 'approvals' },
-    { label: 'Partners', to: '/admin?tab=partners', active: 'partners' },
-    { label: 'Payments', to: '/admin?tab=subscriptions', active: 'subscriptions' },
-    { label: 'Schools', to: '/admin?tab=schools', active: 'schools' },
-    { label: 'Administrators', to: '/admin?tab=administrators', active: 'administrators' },
-    { label: 'My Profile', to: '/admin?tab=profile', active: 'profile' },
+    { label: 'Overview', to: '/admin', active: 'overview', icon: LayoutDashboard },
+    { label: 'Approvals', to: '/admin?tab=approvals', active: 'approvals', icon: ClipboardCheck },
+    { label: 'Partners', to: '/admin?tab=partners', active: 'partners', icon: Handshake },
+    { label: 'Payments', to: '/admin?tab=subscriptions', active: 'subscriptions', icon: CreditCard },
+    { label: 'Schools', to: '/admin?tab=schools', active: 'schools', icon: Building2 },
+    { label: 'Administrators', to: '/admin?tab=administrators', active: 'administrators', icon: UserCog },
+    { label: 'My Profile', to: '/admin?tab=profile', active: 'profile', icon: User },
   ],
   ASSISTANT: [
-    { label: 'Overview', to: '/assistant', active: 'overview' },
-    { label: 'Approvals', to: '/assistant?tab=approvals', active: 'approvals' },
-    { label: 'Schools', to: '/assistant?tab=schools', active: 'schools' },
+    { label: 'Overview', to: '/assistant', active: 'overview', icon: LayoutDashboard },
+    { label: 'Approvals', to: '/assistant?tab=approvals', active: 'approvals', icon: ClipboardCheck },
+    { label: 'Schools', to: '/assistant?tab=schools', active: 'schools', icon: Building2 },
   ],
   DIRECTOR: [
-    { label: 'Dashboard', to: '/director', active: 'dashboard' },
-    { label: 'Staff', to: '/director?tab=staff', active: 'staff' },
-    { label: 'Classes', to: '/director?tab=classes', active: 'classes' },
-    { label: 'Subjects', to: '/director?tab=subjects', active: 'subjects' },
-    { label: 'Students', to: '/director?tab=students', active: 'students' },
-    { label: 'Fees', to: '/director?tab=fees', active: 'fees' },
-    { label: 'Terms', to: '/director?tab=terms', active: 'terms' },
-    { label: 'Parents', to: '/director?tab=parents', active: 'parents' },
-    { label: 'Reports', to: '/director?tab=reports', active: 'reports' },
-    { label: 'Settings', to: '/director?tab=settings', active: 'settings' },
-    { label: 'Subscription', to: '/director?tab=subscription', active: 'subscription' },
+    { label: 'Dashboard', to: '/director', active: 'dashboard', icon: LayoutDashboard },
+    { label: 'Staff', to: '/director?tab=staff', active: 'staff', icon: Users },
+    { label: 'Classes', to: '/director?tab=classes', active: 'classes', icon: GraduationCap },
+    { label: 'Subjects', to: '/director?tab=subjects', active: 'subjects', icon: BookOpen },
+    { label: 'Students', to: '/director?tab=students', active: 'students', icon: UserRound },
+    { label: 'Fees', to: '/director?tab=fees', active: 'fees', icon: Wallet },
+    { label: 'Terms', to: '/director?tab=terms', active: 'terms', icon: CalendarDays },
+    { label: 'Parents', to: '/director?tab=parents', active: 'parents', icon: HeartHandshake },
+    { label: 'Reports', to: '/director?tab=reports', active: 'reports', icon: FileText },
+    { label: 'Settings', to: '/director?tab=settings', active: 'settings', icon: Settings },
+    { label: 'Subscription', to: '/director?tab=subscription', active: 'subscription', icon: BadgeCheck },
   ],
-  TEACHER: [{ label: 'My Classes', to: '/teacher' }],
-  FORM_MASTER: [{ label: 'My Class', to: '/formmaster' }],
-  EXAM_OFFICER: [{ label: 'Result Broadsheet', to: '/examofficer' }],
-  ADMIN_OFFICER: [{ label: 'Finance', to: '/adminofficer' }],
-  PARTNER: [{ label: 'Dashboard', to: '/partner' }],
-  PARENT: [{ label: 'My Children', to: '/parent' }],
+  TEACHER: [{ label: 'My Classes', to: '/teacher', icon: GraduationCap }],
+  FORM_MASTER: [{ label: 'My Class', to: '/formmaster', icon: SchoolIcon }],
+  EXAM_OFFICER: [{ label: 'Result Broadsheet', to: '/examofficer', icon: FileSpreadsheet }],
+  ADMIN_OFFICER: [{ label: 'Finance', to: '/adminofficer', icon: Wallet }],
+  PARTNER: [{ label: 'Dashboard', to: '/partner', icon: LayoutDashboard }],
+  PARENT: [{ label: 'My Children', to: '/parent', icon: Users }],
 };
 
 export default function Layout({ children }: { children: ReactNode }) {
@@ -139,16 +144,25 @@ export default function Layout({ children }: { children: ReactNode }) {
         </div>
 
         {/* Navigation */}
-        <nav className="flex-1 p-3 space-y-1.5 overflow-y-auto">
+        <nav className="flex-1 p-3 space-y-1 overflow-y-auto">
           {items.map((it) => {
+            const Icon = it.icon;
             const isActive = (!it.active && location.pathname === it.to) || (location.pathname === '/admin' && it.active === activeTab) || (location.pathname === '/director' && it.active === activeTab);
             return (
               <Link key={it.to} to={it.to}
-                className={`group flex items-center gap-2.5 px-3 py-2.5 rounded-xl text-xs font-bold transition ${
-                  isActive ? 'nav-active-gold text-white shadow-md shadow-black/30'
-                  : 'text-slate-300 hover:bg-white/5 hover:text-slate-100'
+                className={`group flex items-center gap-3 px-3 py-2.5 rounded-xl text-xs font-bold transition-all duration-200 ${
+                  isActive
+                    ? 'nav-active-gold text-white shadow-md shadow-black/30'
+                    : 'text-slate-400 hover:bg-white/5 hover:text-slate-100 hover:pl-4'
                 }`}>
-                <span className={`w-1.5 h-1.5 rounded-full ${isActive ? 'bg-gold' : 'bg-slate-500'}`} />
+                <span
+                  className={`flex items-center justify-center w-7 h-7 rounded-lg transition ${
+                    isActive ? 'text-navy-950 shadow-gold-glow' : 'bg-white/5 text-slate-400 group-hover:text-gold'
+                  }`}
+                  style={isActive ? { background: 'linear-gradient(135deg, var(--gold-400), var(--gold-600))' } : undefined}
+                >
+                  <Icon size={15} strokeWidth={2.4} />
+                </span>
                 {it.label}
               </Link>
             );

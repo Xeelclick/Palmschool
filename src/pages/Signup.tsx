@@ -29,7 +29,9 @@ export default function Signup() {
   const { logoUrl: siteLogoUrl } = useSiteBrand();
 
   const [role, setRole] = useState<SignupRole>('DIRECTOR');
-  const [name, setName] = useState('');
+  const [surname, setSurname] = useState('');
+  const [firstName, setFirstName] = useState('');
+  const [middleName, setMiddleName] = useState('');
   const [email, setEmail] = useState('');
   const [phone, setPhone] = useState('');
   const [password, setPassword] = useState('');
@@ -56,7 +58,10 @@ export default function Signup() {
 
     const pwErr = validatePassword(password);
     if (pwErr) { setError(pwErr); return; }
+    if (!surname.trim() || !firstName.trim()) { setError('Enter your surname and first name.'); return; }
     if (role === 'DIRECTOR' && !schoolName.trim()) { setError('Enter your school name.'); return; }
+
+    const fullName = [surname.trim(), firstName.trim(), middleName.trim()].filter(Boolean).join(' ');
 
     setBusy(true);
     try {
@@ -76,7 +81,7 @@ export default function Signup() {
       // 1) Create the account FIRST — this signs the user in so subsequent
       //    Firestore writes run with their auth context.
       await createUser({
-        email, password, name, phone,
+        email, password, name: fullName, phone,
         role,
         schoolName: role === 'DIRECTOR' ? schoolName.trim() : '',
         schoolCode: role === 'DIRECTOR' ? (createdSchoolCode || '') : role === 'TEACHER' ? schoolCode.trim() : '',
@@ -95,7 +100,7 @@ export default function Signup() {
           status: 'PENDING',
           inviteToken: makeCode('SCH'),
           directorId: auth.currentUser.uid,
-          directorName: name,
+          directorName: fullName,
           directorEmail: email,
           createdAt: serverTimestamp(),
         });
@@ -154,8 +159,14 @@ export default function Signup() {
         {error && <p className="text-sm text-red-600">{error}</p>}
         {success && <p className="text-sm text-emerald-700 bg-emerald-50 border border-emerald-200 rounded-lg p-2">{success}</p>}
 
-        <input required value={name} onChange={(e) => setName(e.target.value)} placeholder="Full name"
-          className="w-full border border-slate-300 rounded-xl px-4 py-2.5 text-sm focus:outline-none focus:ring-2 focus:ring-emerald-500" />
+        <div className="grid grid-cols-2 gap-3">
+          <input required value={surname} onChange={(e) => setSurname(e.target.value)} placeholder="Surname"
+            className="w-full border border-slate-300 rounded-xl px-4 py-2.5 text-sm focus:outline-none focus:ring-2 focus:ring-emerald-500" />
+          <input required value={firstName} onChange={(e) => setFirstName(e.target.value)} placeholder="First name"
+            className="w-full border border-slate-300 rounded-xl px-4 py-2.5 text-sm focus:outline-none focus:ring-2 focus:ring-emerald-500" />
+          <input value={middleName} onChange={(e) => setMiddleName(e.target.value)} placeholder="Middle name (optional)"
+            className="w-full border border-slate-300 rounded-xl px-4 py-2.5 text-sm focus:outline-none focus:ring-2 focus:ring-emerald-500" />
+        </div>
 
         {role === 'DIRECTOR' && (
           <>
@@ -171,7 +182,7 @@ export default function Signup() {
 
         <input required type="email" value={email} onChange={(e) => setEmail(e.target.value)} placeholder="Email"
           className="w-full border border-slate-300 rounded-xl px-4 py-2.5 text-sm focus:outline-none focus:ring-2 focus:ring-emerald-500" />
-        <input value={phone} onChange={(e) => setPhone(e.target.value)} placeholder="Phone (optional)"
+        <input required value={phone} onChange={(e) => setPhone(e.target.value)} placeholder="Phone number (e.g. 0801 234 5678)"
           className="w-full border border-slate-300 rounded-xl px-4 py-2.5 text-sm focus:outline-none focus:ring-2 focus:ring-emerald-500" />
         <PasswordInput required value={password} onChange={(e) => setPassword(e.target.value)} placeholder="Password" />
         <p className="text-[11px] text-slate-400 -mt-1">Use 8+ characters with uppercase & lowercase letters, a number, and a special character (e.g. !@#$%).</p>

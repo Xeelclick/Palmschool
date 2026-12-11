@@ -67,16 +67,12 @@ function attach(server: HttpServer) {
 
     const relay = (data: WebSocket.RawData) => {
       const target = session[role === 'host' ? 'viewer' : 'host'];
-      if (target) {
-        console.log('[debug] relay', role, '-> target readyState', target.readyState, 'type', (()=>{try{return JSON.parse(data.toString()).type}catch(e){return '?'}})());
-      }
       if (target && target.readyState === WebSocket.OPEN) {
         target.send(data.toString());
       }
     };
 
     ws.on('message', (data) => {
-      console.log('[debug] relay from', role, 'to target', (role === 'host' ? 'viewer' : 'host'), 'type', (()=>{try{return JSON.parse(data.toString()).type}catch(e){return 'parse-fail'}})());
       relay(data);
     });
 

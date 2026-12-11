@@ -5,6 +5,7 @@ import { doc, getDoc } from 'firebase/firestore';
 import { auth, db } from '../firebase';
 import { useAuth } from '../context/AuthContext';
 import { useTheme } from '../context/ThemeContext';
+import { useSiteBrand } from '../context/SiteBrandContext';
 import { School } from '../types';
 import appLogo from '../assets/website-logo.jpg';
 import {
@@ -62,10 +63,19 @@ const NAV: Record<string, NavItem[]> = {
 export default function Layout({ children }: { children: ReactNode }) {
   const { profile } = useAuth();
   const { theme, toggleTheme } = useTheme();
+  const { logoUrl: siteLogoUrl } = useSiteBrand();
   const navigate = useNavigate();
   const location = useLocation();
   const [school, setSchool] = useState<School | null>(null);
   const portalLocked = usePortalLock();
+
+  const schoolId = profile?.schoolId || '';
+  useEffect(() => {
+    if (!schoolId) { setSchool(null); return; }
+    getDoc(doc(db, 'schools', schoolId)).then((snap) => {
+      if (snap.exists()) setSchool({ id: snap.id, ...snap.data() } as School);
+    }).catch(() => {});
+  }, [schoolId]);
 
   if (portalLocked && profile?.role !== 'SUPER_ADMIN') {
     return (
@@ -81,14 +91,6 @@ export default function Layout({ children }: { children: ReactNode }) {
       </div>
     );
   }
-
-  const schoolId = profile?.schoolId || '';
-  useEffect(() => {
-    if (!schoolId) { setSchool(null); return; }
-    getDoc(doc(db, 'schools', schoolId)).then((snap) => {
-      if (snap.exists()) setSchool({ id: snap.id, ...snap.data() } as School);
-    }).catch(() => {});
-  }, [schoolId]);
 
   const items = profile ? NAV[profile.role] || [] : [];
   const activeTab = new URLSearchParams(location.search).get('tab') || (location.pathname === '/director' ? 'dashboard' : '');

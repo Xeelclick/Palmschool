@@ -24,7 +24,7 @@ export default function Login() {
     setError('');
     setLoading(true);
     try {
-      const cred = await signInWithEmailAndPassword(auth, email, password);
+      const cred = await signInWithEmailAndPassword(auth, email.trim().toLowerCase(), password);
       // Enforce email verification for email/password accounts: unverified
       // users are sent to the verify screen instead of the app.
       if (cred.user && !cred.user.emailVerified) {
@@ -34,7 +34,14 @@ export default function Login() {
       // ProtectedRoute will decide where to go based on role/approval status.
       navigate('/');
     } catch (err: any) {
-      setError(err.message || 'Login failed.');
+      const code = err?.code || '';
+      if (code === 'auth/user-not-found' || code === 'auth/wrong-password' || code === 'auth/invalid-credential') {
+        setError('Incorrect email or password. Double-check your details, or use “Forgot password” to reset.');
+      } else if (code === 'auth/invalid-email') {
+        setError('Please enter a valid email address.');
+      } else {
+        setError(err?.message || 'Login failed. Please try again.');
+      }
     } finally {
       setLoading(false);
     }

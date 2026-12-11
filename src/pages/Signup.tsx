@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import { useNavigate, Link } from 'react-router-dom';
-import { sendEmailVerification } from 'firebase/auth';
+import { sendEmailVerification, fetchSignInMethodsForEmail } from 'firebase/auth';
 import { addDoc, collection, serverTimestamp, doc, updateDoc } from 'firebase/firestore';
 import { auth, db } from '../firebase';
 import { useAuth } from '../context/AuthContext';
@@ -62,9 +62,20 @@ export default function Signup() {
     if (role === 'DIRECTOR' && !schoolName.trim()) { setError('Enter your school name.'); return; }
 
     const fullName = [surname.trim(), firstName.trim(), middleName.trim()].filter(Boolean).join(' ');
+    const normalizedEmail = email.trim().toLowerCase();
 
     setBusy(true);
     try {
+      // Pre-flight: confirm this email isn't already registered in Firebase Auth.
+      // This replaces the confusing raw "email already in use" error with a clear,
+      // actionable message (and lets genuinely-new emails through without a false block).
+      const methods = await fetchSignInMethodsForEmail(auth, normalizedEmail);
+      if (methods.length > 0) {
+        const viaGoogle = methods.includes('google.com') ? ' You can sign in with Google using this email.' : '';
+        setError('This email is already registered. Please log in instead' + viaGoogle + ' — or use “Forgot password” to reset it.');
+        return;
+      }
+
       let schoolId = '';
       let createdSchoolCode = '';
 
@@ -81,7 +92,7 @@ export default function Signup() {
       // 1) Create the account FIRST — this signs the user in so subsequent
       //    Firestore writes run with their auth context.
       await createUser({
-        email, password, name: fullName, phone,
+        email: normalizedEmail, password, name: fullName, phone,
         role,
         schoolName: role === 'DIRECTOR' ? schoolName.trim() : '',
         schoolCode: role === 'DIRECTOR' ? (createdSchoolCode || '') : role === 'TEACHER' ? schoolCode.trim() : '',
@@ -118,7 +129,13 @@ export default function Signup() {
       setSuccess('Account created! A verification link has been sent to your email.');
       setTimeout(() => navigate('/verify-email'), 1500);
     } catch (err: any) {
-      setError(err.message || 'Signup failed.');
+      const code = err?.code || err?.name || '';
+      if (code === 'auth/email-already-in-use') {
+        // Race: account was created between our pre-flight check and the write.
+        setError('This email is already registered. Please log in or use “Forgot password” to reset it.');
+      } else {
+        setError(err?.message || 'Signup failed. Please try again.');
+      }
     } finally {
       setBusy(false);
     }

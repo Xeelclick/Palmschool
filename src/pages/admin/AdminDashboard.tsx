@@ -25,6 +25,8 @@ const OVERVIEW_META = [
 ] as const;
 
 const adminCreateUserFn = httpsCallable(functions, 'adminCreateUser');
+const deleteSchoolFn = httpsCallable(functions, 'deleteSchool');
+const purgeAllFn = httpsCallable(functions, 'purgeAllTestData');
 
 type Tab = 'overview' | 'approvals' | 'partners' | 'schools' | 'administrators' | 'profile' | 'control';
 
@@ -96,6 +98,42 @@ export default function AdminDashboard() {
 
   const setSchoolStatus = async (id: string, status: 'APPROVED' | 'SUSPENDED' | 'TERMINATED') => {
     await updateDoc(doc(db, 'schools', id), { status });
+  };
+
+  const [deleteMsg, setDeleteMsg] = useState<{ ok: boolean; text: string } | null>(null);
+  const [deleteBusy, setDeleteBusy] = useState<string | null>(null);
+
+  const removeSchool = async (schoolId: string, schoolName: string) => {
+    if (!window.confirm(`Permanently DELETE "${schoolName}" and ALL its students, classes, reports and user accounts? This cannot be undone.`)) return;
+    setDeleteMsg(null);
+    setDeleteBusy(schoolId);
+    try {
+      await deleteSchoolFn({ schoolId });
+      setDeleteMsg({ ok: true, text: 'School permanently deleted.' });
+    } catch (err: any) {
+      setDeleteMsg({ ok: false, text: err?.message || 'Failed to delete school.' });
+    } finally {
+      setDeleteBusy(null);
+    }
+  };
+
+  const [purgeMsg, setPurgeMsg] = useState<{ ok: boolean; text: string } | null>(null);
+  const [purgeBusy, setPurgeBusy] = useState(false);
+
+  const purgeAll = async () => {
+    if (!window.confirm('Wipe ALL schools, students, classes, reports and every non-admin account? This permanently removes all current data and cannot be undone.')) return;
+    if (!window.confirm('This is your final warning. Type-free confirm: Are you ABSOLUTELY sure you want to wipe the entire platform? You will lose all schools and data.')) return;
+    setPurgeMsg(null);
+    setPurgeBusy(true);
+    try {
+      const res = await purgeAllFn();
+      const r = res.data as any;
+      setPurgeMsg({ ok: true, text: `Purged. Deleted ${r.deletedSchools ?? 0} schools and ${r.deletedUsers ?? 0} accounts.` });
+    } catch (err: any) {
+      setPurgeMsg({ ok: false, text: err?.message || 'Failed to purge.' });
+    } finally {
+      setPurgeBusy(false);
+    }
   };
 
   // profile form
@@ -304,6 +342,19 @@ export default function AdminDashboard() {
 
       {tab === 'overview' && (
         <div className="space-y-6">
+          {pendingUsers.length > 0 && (
+            <button onClick={() => setParams({ tab: 'approvals' })}
+              className="w-full flex items-center justify-between gap-4 bg-amber-50 border border-amber-300 text-amber-800 rounded-2xl px-5 py-4 hover:bg-amber-100 transition text-left">
+              <div className="flex items-center gap-3">
+                <span className="w-10 h-10 rounded-full bg-amber-500 text-white flex items-center justify-center text-lg font-black shrink-0">{pendingUsers.length}</span>
+                <div>
+                  <p className="font-bold">New signups waiting for approval</p>
+                  <p className="text-sm text-amber-700">Click to review & approve users</p>
+                </div>
+              </div>
+              <span className="text-amber-700 font-bold text-lg">→</span>
+            </button>
+          )}
           <div>
             <h2 className="text-lg font-bold mb-3">Platform overview</h2>
             <div className="grid grid-cols-2 md:grid-cols-4 gap-3">
@@ -501,6 +552,13 @@ export default function AdminDashboard() {
                       Reopen
                     </button>
                   )}
+                  <button
+                    onClick={() => removeSchool(s.id, s.name)}
+                    disabled={deleteBusy === s.id}
+                    className="px-3 py-2 bg-red-600 text-white border border-red-700 rounded-xl text-sm font-bold disabled:opacity-50"
+                  >
+                    {deleteBusy === s.id ? 'Deleting…' : '🗑 Delete permanently'}
+                  </button>
                 </div>
               </div>
               {drill[s.id] && (
@@ -606,6 +664,21 @@ export default function AdminDashboard() {
               </div>
             </div>
             {logoMsg && <p className={`text-sm mt-3 ${logoMsg.ok ? 'text-emerald-700' : 'text-red-600'}`}>{logoMsg.text}</p>}
+          </div>
+
+          <div className="bg-white border border-red-200 rounded-2xl p-6">
+            <h2 className="text-lg font-bold text-red-700 flex items-center gap-2">⚠️ Danger zone</h2>
+            <p className="text-sm text-slate-500 mt-1">
+              Permanently wipe every school and non-admin account from the platform. This removes all students,
+              classes, reports, fees and accounts. There is no undo.
+            </p>
+            <div className="flex items-center gap-4 mt-4">
+              <button onClick={purgeAll} disabled={purgeBusy}
+                className="px-5 py-2.5 rounded-xl text-sm font-bold text-white bg-red-600 hover:bg-red-500 disabled:opacity-50">
+                {purgeBusy ? 'Purging…' : 'Wipe all schools & test accounts'}
+              </button>
+            </div>
+            {purgeMsg && <p className={`text-sm mt-3 ${purgeMsg.ok ? 'text-emerald-700' : 'text-red-600'}`}>{purgeMsg.text}</p>}
           </div>
 
           <div className="bg-white border border-slate-200 rounded-2xl p-6">

@@ -214,3 +214,123 @@ export const adminCreateUser = onCall(async (request) => {
 
   return { ok: true, uid: authUid, referralCode };
 });
+
+/* ---------------------------------------------------------------- */
+/* 5. Super Admin permanently deletes a school (callable)             */
+/*     Cascades: students, classes, subjects, fees, payments,         */
+/*     scores, reports, attendance, subscriptions, commissions,       */
+/*     parent invites, and every user account linked to the school.   */
+/* ---------------------------------------------------------------- */
+function superAdminCheck(callerUid: string) {
+  if (!callerUid) throw new HttpsError('unauthenticated', 'Sign in required.');
+}
+
+async function isSuperAdmin(uid: string): Promise<boolean> {
+  const snap = await db.collection('users').doc(uid).get();
+  return snap.exists && snap.data()!.role === 'SUPER_ADMIN';
+}
+
+async function deleteDocsByField(collection: string, field: string, value: string) {
+  const snap = await db.collection(collection).where(field, '==', value).get();
+  if (snap.empty) return;
+  const batch = db.batch();
+  snap.docs.forEach((d) => batch.delete(d.ref));
+  await batch.commit();
+}
+
+async function deleteDocsInList(collection: string, field: string, list: string[]) {
+  if (!list.length) return;
+  // Chunk into groups of 10 (Firestore 'in' limit) and delete each matching doc.
+  for (let i = 0; i < list.length; i += 10) {
+    const chunk = list.slice(i, i + 10);
+    const snap = await db.collection(collection).where(field, 'in', chunk).get();
+    if (snap.empty) continue;
+    const batch = db.batch();
+    snap.docs.forEach((d) => batch.delete(d.ref));
+    await batch.commit();
+  }
+}
+
+export const deleteSchool = onCall(async (request) => {
+  superAdminCheck(request.auth?.uid);
+  if (!(await isSuperAdmin(request.auth!.uid!))) {
+    throw new HttpsError('permission-denied', 'Only a Super Admin can delete schools.');
+  }
+
+  const schoolId = (request.data || {}).schoolId as string | undefined;
+  if (!schoolId) throw new HttpsError('invalid-argument', 'schoolId is required.');
+
+  const schoolSnap = await db.collection('schools').doc(schoolId).get();
+  if (!schoolSnap.exists) throw new HttpsError('not-found', 'School not found.');
+
+  // Gather student ids for scores/reports/attendance linked by studentId.
+  const studentsSnap = await db.collection('students').where('schoolId', '==', schoolId).get();
+  const studentIds = studentsSnap.docs.map((d) => d.id);
+
+  // Remove school-scoped records.
+  await deleteDocsByField('students', 'schoolId', schoolId);
+  await deleteDocsByField('classes', 'schoolId', schoolId);
+  await deleteDocsByField('subjects', 'schoolId', schoolId);
+  await deleteDocsByField('feeRecords', 'schoolId', schoolId);
+  await deleteDocsByField('paymentEvidences', 'schoolId', schoolId);
+  await deleteDocsByField('subscriptions', 'schoolId', schoolId);
+  await deleteDocsByField('commissions', 'schoolId', schoolId);
+  await deleteDocsByField('parentInvites', 'schoolId', schoolId);
+
+  // Student-linked records.
+  await deleteDocsInList('scores', 'studentId', studentIds);
+  await deleteDocsInList('reports', 'studentId', studentIds);
+  await deleteDocsInList('attendance', 'studentId', studentIds);
+
+  // Remove every user account linked to this school (director, staff, teachers, parents).
+  await deleteDocsByField('users', 'schoolId', schoolId);
+
+  // Finally delete the school document itself.
+  await db.collection('schools').doc(schoolId).delete();
+
+  return { ok: true };
+});
+
+/* ---------------------------------------------------------------- */
+/* 6. Super Admin wipes all schools + test accounts (callable)        */
+/*     Keeps the caller (and other Super Admins) + settings intact.   */
+/* ---------------------------------------------------------------- */
+export const purgeAllTestData = onCall(async (request) => {
+  superAdminCheck(request.auth?.uid);
+  const callerUid = request.auth!.uid!;
+  if (!(await isSuperAdmin(callerUid))) {
+    throw new HttpsError('permission-denied', 'Only a Super Admin can purge the platform.');
+  }
+
+  const COLLECTIONS = ['students', 'classes', 'subjects', 'feeRecords', 'paymentEvidences', 'subscriptions', 'commissions', 'parentInvites', 'scores', 'reports', 'attendance'];
+
+  for (const c of COLLECTIONS) {
+    const snap = await db.collection(c).get();
+    if (snap.empty) continue;
+    const batch = db.batch();
+    snap.docs.forEach((d) => batch.delete(d.ref));
+    await batch.commit();
+  }
+
+  // Delete all schools.
+  const schoolsSnap = await db.collection('schools').get();
+  if (!schoolsSnap.empty) {
+    const batch = db.batch();
+    schoolsSnap.docs.forEach((d) => batch.delete(d.ref));
+    await batch.commit();
+  }
+
+  // Delete every user EXCEPT super admins (keeps the caller / fellow admins).
+  const usersSnap = await db.collection('users').get();
+  const batch = db.batch();
+  let count = 0;
+  for (const d of usersSnap.docs) {
+    const role = d.data().role;
+    if (role === 'SUPER_ADMIN') continue;
+    batch.delete(d.ref);
+    count++;
+  }
+  if (count > 0) await batch.commit();
+
+  return { ok: true, deletedSchools: schoolsSnap.size, deletedUsers: count };
+});

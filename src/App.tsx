@@ -11,15 +11,18 @@ import JoinStaff from './pages/JoinStaff';
 import ParentJoin from './pages/ParentJoin';
 import ParentDashboard from './pages/parent/ParentDashboard';
 import AdminDashboard from './pages/admin/AdminDashboard';
+import FeatureShowcase from './pages/admin/FeatureShowcase';
 import AssistantDashboard from './pages/admin/AssistantDashboard';
 import DirectorDashboard from './pages/director/DirectorDashboard';
 import TeacherDashboard from './pages/teacher/TeacherDashboard';
 import PartnerDashboard from './pages/partner/PartnerDashboard';
 import WhatsAppButton from './components/WhatsAppButton';
+import WelcomeSplash from './components/WelcomeSplash';
 
 export default function App() {
   return (
     <>
+    <WelcomeSplash />
     <Routes>
       <Route path="/" element={<Home />} />
       <Route path="/signup" element={<Signup />} />
@@ -32,6 +35,7 @@ export default function App() {
       <Route path="/parent/join" element={<ParentJoin />} />
 
       <Route path="/admin" element={<ProtectedRoute roles={['SUPER_ADMIN']}><AdminDashboard /></ProtectedRoute>} />
+      <Route path="/admin/features" element={<ProtectedRoute roles={['SUPER_ADMIN']}><FeatureShowcase /></ProtectedRoute>} />
       <Route path="/assistant" element={<ProtectedRoute roles={['ASSISTANT', 'SUPER_ADMIN']}><AssistantDashboard /></ProtectedRoute>} />
       <Route path="/director" element={<ProtectedRoute roles={['DIRECTOR']}><DirectorDashboard /></ProtectedRoute>} />
       <Route path="/teacher" element={<ProtectedRoute roles={['TEACHER']}><TeacherDashboard /></ProtectedRoute>} />

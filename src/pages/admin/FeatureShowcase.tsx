@@ -44,7 +44,7 @@ const FEATURES: Feature[] = [
     title: 'School Director Dashboard',
     tagline: 'Run the whole school from one command center.',
     bullets: [
-      'Live overview of staff, classes, students & capacity',
+      'Live overview of staff, classes & students',
       'Create classes, assign form teachers & manage subjects',
       'Enroll students with parent & guardian details',
       'Staff approval & duty assignment in one place',
@@ -81,8 +81,8 @@ const FEATURES: Feature[] = [
     bullets: [
       'Add students with admission numbers, photos & guardians',
       'Organize into classes with form teachers',
-      'Hard capacity limit tied to paid subscription',
       'Track status: Active / Graduated / Withdrawn',
+      'No limits — enroll as many students as you need',
     ],
     preview: (
       <MockWindow title="Students">
@@ -101,7 +101,7 @@ const FEATURES: Feature[] = [
           ))}
         </div>
         <div className="flex items-center gap-2 bg-emerald-50 border border-emerald-200 text-emerald-700 rounded-lg px-2.5 py-1.5 text-[10px]">
-          <span>●</span> 208 / 210 paid capacity
+          <span>●</span> Active enrollment • no student limits
         </div>
       </MockWindow>
     ),
@@ -216,29 +216,29 @@ const FEATURES: Feature[] = [
   {
     id: 'fees',
     icon: '💰',
-    title: 'Fees & Subscriptions',
-    tagline: 'Track payment evidence and paid student capacity.',
+    title: 'Fees & Payments',
+    tagline: 'Track school fees and payment evidence per student.',
     bullets: [
-      'Termly subscription with price per head',
+      'Define fee structures for each class',
       'Directors submit payment evidence for review',
-      'Super Admin approves → grants full school access',
-      'Paid capacity caps how many students a school can enroll',
+      'Super Admin verifies and approves entries',
+      'No subscription fees — schools start free',
     ],
     preview: (
-      <MockWindow title="Subscriptions">
+      <MockWindow title="Fees & Payments">
         <div className="flex items-center justify-between border border-slate-200 rounded-lg px-3 py-2 text-[11px]">
           <div>
             <p className="font-semibold text-slate-800">Greenfield Academy</p>
-            <p className="text-[10px] text-slate-400">210 students • ₦8,500/head</p>
+            <p className="text-[10px] text-slate-400">JSS 2A • ₦25,000 / term</p>
           </div>
-          <span className="text-[9px] px-2 py-1 bg-amber-100 text-amber-700 rounded-full">PENDING</span>
+          <span className="text-[9px] px-2 py-1 bg-emerald-100 text-emerald-700 rounded-full">APPROVED</span>
         </div>
         <div className="flex items-center justify-between border border-slate-200 rounded-lg px-3 py-2 text-[11px]">
           <div>
             <p className="font-semibold text-slate-800">Sunrise Schools</p>
-            <p className="text-[10px] text-slate-400">95 students • ₦7,000/head</p>
+            <p className="text-[10px] text-slate-400">SS1 B • ₦28,000 / term</p>
           </div>
-          <span className="text-[9px] px-2 py-1 bg-emerald-100 text-emerald-700 rounded-full">APPROVED</span>
+          <span className="text-[9px] px-2 py-1 bg-amber-100 text-amber-700 rounded-full">PENDING</span>
         </div>
       </MockWindow>
     ),
@@ -274,17 +274,17 @@ const FEATURES: Feature[] = [
     id: 'partner',
     icon: '💼',
     title: 'Partner Referrals',
-    tagline: 'Earn guaranteed 15% commission on school subscriptions.',
+    tagline: 'Refer schools and earn rewards for every signup.',
     bullets: [
       'Each partner gets a unique referral link',
       'Referrals auto-attach to the partner',
-      '15% commission generated when a referred school subscribes',
-      'Partner dashboard tracks earned / pending / paid',
+      'Partner dashboard tracks referred schools',
+      'Earn rewards as your referrals grow',
     ],
     preview: (
       <MockWindow title="Partner Dashboard">
         <div className="grid grid-cols-3 gap-2">
-          {[['Earned', '₦45,000'], ['Pending', '₦6,750'], ['Paid', '₦38,250']].map(([l, v]) => (
+          {[['Schools', '3'], ['PEnding', '1'], ['Active', '2']].map(([l, v]) => (
             <div key={l} className="bg-slate-50 border border-slate-200 rounded-xl p-2 text-center">
               <p className="text-[13px] font-extrabold text-emerald-700">{v}</p>
               <p className="text-[9px] text-slate-500">{l}</p>
@@ -305,7 +305,7 @@ const FEATURES: Feature[] = [
     bullets: [
       'Review & approve new directors, teachers, parents',
       'Approve / reject school applications',
-      'Verify payment evidence and grant capacity',
+      'Verify payment evidence as needed',
       'Approved users land straight on their dashboard',
     ],
     preview: (

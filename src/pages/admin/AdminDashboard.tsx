@@ -586,9 +586,9 @@ export default function AdminDashboard() {
       {tab === 'control' && (
         <div className="space-y-6 max-w-2xl">
           <div className="bg-white border border-slate-200 rounded-2xl p-6">
-            <h2 className="text-lg font-bold flex items-center gap-2"><ImageIcon size={18} /> Website logo</h2>
+            <h2 className="text-lg font-bold flex items-center gap-2"><ImageIcon size={18} /> Website logo upload</h2>
             <p className="text-sm text-slate-500 mt-1">
-              This logo appears on the landing page, login/signup, the sidebar, and PDF report sheets.
+              Upload the website logo. It appears on the landing page, login/signup, the sidebar, and PDF report sheets.
             </p>
             <div className="flex items-center gap-5 mt-4">
               <div className="w-20 h-20 rounded-2xl overflow-hidden bg-white border border-slate-200 p-1.5 shadow-sm">
@@ -596,7 +596,7 @@ export default function AdminDashboard() {
               </div>
               <div className="space-y-2">
                 <label className="inline-block px-4 py-2 bg-slate-900 text-white rounded-xl text-sm font-bold cursor-pointer hover:bg-slate-800 transition">
-                  {logoUploading ? 'Uploading…' : 'Upload logo'}
+                  {logoUploading ? 'Uploading…' : 'Upload website logo'}
                   <input type="file" accept="image/*" className="hidden" onChange={onSiteLogo} disabled={logoUploading} />
                 </label>
                 <p className="text-xs text-slate-400">PNG/JPG, square works best. Shown at up to 512px.</p>

@@ -100,22 +100,6 @@ export default function Home() {
         </div>
       </header>
 
-      {user && (
-        <div className="max-w-7xl mx-auto px-4 pt-6">
-          <div className="flex flex-wrap items-center gap-3 royal-card p-4">
-            <div className="flex-1 min-w-[220px]">
-              <div className="font-extrabold text-emerald-700 dark:text-emerald-300">Welcome back</div>
-              <div className="text-xs text-slate-500 dark:text-slate-400 mt-0.5">
-                Signed in as <span className="font-semibold">{user?.email}</span>
-              </div>
-            </div>
-            <Link to={dashboardPath} className="px-4 py-2 bg-emerald-600 hover:bg-emerald-500 text-white text-sm font-bold rounded-xl">
-              Go to dashboard
-            </Link>
-          </div>
-        </div>
-      )}
-
       {/* Hero — cinematic backdrop */}
       <section className="relative pt-10 pb-14 overflow-hidden">
         <div className="absolute inset-0">

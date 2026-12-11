@@ -45,6 +45,7 @@ export default function AdminDashboard() {
   const [commissions, setCommissions] = useState<Commission[]>([]);
   const [schools, setSchools] = useState<School[]>([]);
   const [admins, setAdmins] = useState<UserProfile[]>([]);
+  const [subs, setSubs] = useState<Subscription[]>([]);
 
   // overview stats
   const [roleCounts, setRoleCounts] = useState<Record<string, number>>({});
@@ -147,6 +148,8 @@ export default function AdminDashboard() {
       unsubs.push(u);
     });
     getDocs(collection(db, 'students')).then((snap) => setTotalStudents(snap.size)).catch(() => {});
+    unsubs.push(onSnapshot(collection(db, 'subscriptions'), (snap) =>
+      setSubs(snap.docs.map((d) => ({ id: d.id, ...d.data() } as Subscription)))));
     return () => unsubs.forEach((u) => u());
   }, []);
 

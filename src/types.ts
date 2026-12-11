@@ -26,6 +26,7 @@ export interface UserProfile {
   schoolCode?: string;
   // partner fields
   referralCode?: string;
+  commissionRate?: number;
   bankDetails?: { accountName?: string; accountNumber?: string; bankName?: string };
   earnings?: { pending: number; totalEarned: number; paidOut: number };
   // staff fields

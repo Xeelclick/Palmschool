@@ -27,6 +27,9 @@ const OVERVIEW_META = [
 const adminCreateUserFn = httpsCallable(functions, 'adminCreateUser');
 const deleteSchoolFn = httpsCallable(functions, 'deleteSchool');
 const purgeAllFn = httpsCallable(functions, 'purgeAllTestData');
+const terminatePartnerFn = httpsCallable(functions, 'terminatePartner');
+const reactivatePartnerFn = httpsCallable(functions, 'reactivatePartner');
+const removePartnerFn = httpsCallable(functions, 'removePartner');
 
 type Tab = 'overview' | 'approvals' | 'partners' | 'schools' | 'administrators' | 'profile' | 'control';
 
@@ -55,7 +58,7 @@ export default function AdminDashboard() {
   const [drill, setDrill] = useState<Record<string, Drill>>({});
 
   // administrators form
-  const [adminForm, setAdminForm] = useState({ name: '', email: '', password: '', confirm: '', title: '', courseOfStudy: '', bio: '', role: 'SUPER_ADMIN' });
+  const [adminForm, setAdminForm] = useState({ name: '', email: '', password: '', confirm: '', title: '', courseOfStudy: '', bio: '', role: 'SUPER_ADMIN', reward: '15' });
   const [adminPic, setAdminPic] = useState('');
   const [adminBusy, setAdminBusy] = useState(false);
   const [adminMsg, setAdminMsg] = useState<{ ok: boolean; text: string } | null>(null);
@@ -221,6 +224,50 @@ export default function AdminDashboard() {
     });
   };
 
+  const [partnerBusy, setPartnerBusy] = useState<string | null>(null);
+  const [partnerMsg, setPartnerMsg] = useState<{ ok: boolean; text: string } | null>(null);
+
+  const handleTerminatePartner = async (uid: string, name: string) => {
+    if (!window.confirm(`Terminate partner "${name}"? They will no longer be able to sign in.`)) return;
+    setPartnerMsg(null);
+    setPartnerBusy(uid);
+    try {
+      await terminatePartnerFn({ uid });
+      setPartnerMsg({ ok: true, text: `${name} terminated.` });
+    } catch (err: any) {
+      setPartnerMsg({ ok: false, text: err?.message || 'Failed to terminate partner.' });
+    } finally {
+      setPartnerBusy(null);
+    }
+  };
+
+  const handleReactivatePartner = async (uid: string, name: string) => {
+    setPartnerMsg(null);
+    setPartnerBusy(uid);
+    try {
+      await reactivatePartnerFn({ uid });
+      setPartnerMsg({ ok: true, text: `${name} reactivated.` });
+    } catch (err: any) {
+      setPartnerMsg({ ok: false, text: err?.message || 'Failed to reactivate partner.' });
+    } finally {
+      setPartnerBusy(null);
+    }
+  };
+
+  const handleRemovePartner = async (uid: string, name: string) => {
+    if (!window.confirm(`Permanently DELETE partner "${name}" and all their commissions? This cannot be undone.`)) return;
+    setPartnerMsg(null);
+    setPartnerBusy(uid);
+    try {
+      await removePartnerFn({ uid });
+      setPartnerMsg({ ok: true, text: `${name} permanently deleted.` });
+    } catch (err: any) {
+      setPartnerMsg({ ok: false, text: err?.message || 'Failed to delete partner.' });
+    } finally {
+      setPartnerBusy(null);
+    }
+  };
+
   const schoolName = (id?: string) => schools.find((s) => s.id === id)?.name || '—';
 
   const toggleDrill = async (schoolId: string) => {
@@ -269,11 +316,12 @@ export default function AdminDashboard() {
         bio: adminForm.bio,
         profilePicture: adminPic,
         role: adminForm.role,
+        commissionRate: adminForm.role === 'PARTNER' ? (Number(adminForm.reward) || 15) / 100 : undefined,
       });
       const r = res.data as any;
       const roleLabel = adminForm.role === 'PARTNER' ? 'Partner' : adminForm.role === 'ASSISTANT' ? 'Assistant' : 'Administrator';
       setAdminMsg({ ok: true, text: `${roleLabel} created successfully (${adminForm.email.trim().toLowerCase()}). They can now sign in on the portal.` });
-      setAdminForm({ name: '', email: '', password: '', confirm: '', title: '', courseOfStudy: '', bio: '', role: 'SUPER_ADMIN' });
+      setAdminForm({ name: '', email: '', password: '', confirm: '', title: '', courseOfStudy: '', bio: '', role: 'SUPER_ADMIN', reward: '15' });
       setAdminPic('');
     } catch (err: any) {
       setAdminMsg({ ok: false, text: err?.message || 'Failed to create administrator.' });
@@ -467,6 +515,7 @@ export default function AdminDashboard() {
 
       {tab === 'partners' && (
         <div className="space-y-6">
+          {partnerMsg && <p className={`text-sm ${partnerMsg.ok ? 'text-emerald-700' : 'text-red-600'}`}>{partnerMsg.text}</p>}
           {partners.map((p) => {
             const myComms = commissions.filter((c) => c.partnerId === p.uid);
             const totalPending = myComms.filter((c) => c.status === 'PENDING').reduce((a, c) => a + c.commissionAmount, 0);
@@ -477,6 +526,11 @@ export default function AdminDashboard() {
                   <div>
                     <p className="font-bold">{p.name}</p>
                     <p className="text-sm text-slate-500">{p.email} • referral: <strong>{p.referralCode}</strong></p>
+                    <p className="text-xs text-slate-400 mt-1">
+                      Reward: <strong>{Math.round((p.commissionRate || 0.15) * 100)}%</strong>
+                      {' • Status: '}
+                      <span className={p.status === 'TERMINATED' ? 'text-red-600 font-bold' : 'text-emerald-600 font-bold'}>{p.status}</span>
+                    </p>
                   </div>
                   <div className="text-sm text-right">
                     <p>Pending: <strong className="text-emerald-600">{formatNaira(totalPending)}</strong></p>
@@ -507,6 +561,24 @@ export default function AdminDashboard() {
                     {myComms.length === 0 && <tr><td colSpan={5} className="py-2 text-slate-400">No commissions yet.</td></tr>}
                   </tbody>
                 </table>
+
+                <div className="flex flex-wrap items-center gap-2 mt-4 border-t border-slate-100 pt-4">
+                  {p.status === 'TERMINATED' ? (
+                    <button onClick={() => handleReactivatePartner(p.uid, p.name)} disabled={partnerBusy === p.uid}
+                      className="px-3 py-1.5 rounded-lg text-xs font-bold bg-emerald-100 text-emerald-700 border border-emerald-200 disabled:opacity-50">
+                      {partnerBusy === p.uid ? '…' : 'Reactivate'}
+                    </button>
+                  ) : (
+                    <button onClick={() => handleTerminatePartner(p.uid, p.name)} disabled={partnerBusy === p.uid}
+                      className="px-3 py-1.5 rounded-lg text-xs font-bold bg-amber-100 text-amber-700 border border-amber-200 disabled:opacity-50">
+                      {partnerBusy === p.uid ? '…' : 'Terminate'}
+                    </button>
+                  )}
+                  <button onClick={() => handleRemovePartner(p.uid, p.name)} disabled={partnerBusy === p.uid}
+                    className="px-3 py-1.5 rounded-lg text-xs font-bold bg-red-600 text-white border border-red-700 disabled:opacity-50">
+                    {partnerBusy === p.uid ? '…' : '🗑 Delete permanently'}
+                  </button>
+                </div>
               </div>
             );
           })}
@@ -615,8 +687,23 @@ export default function AdminDashboard() {
             <select value={adminForm.role} onChange={(e) => setAdminForm({ ...adminForm, role: e.target.value })} className="w-full border border-slate-300 rounded-xl px-3 py-2 text-sm bg-white">
               <option value="SUPER_ADMIN">Administrator (full access)</option>
               <option value="ASSISTANT">Assistant (limited — approve users &amp; schools)</option>
-              <option value="PARTNER">Partner (refer schools, 15% commission)</option>
+              <option value="PARTNER">Partner (refer schools)</option>
             </select>
+            {adminForm.role === 'PARTNER' && (
+              <div className="flex items-center gap-3">
+                <label className="text-sm font-semibold text-slate-600 whitespace-nowrap">Partner reward (%)</label>
+                <input
+                  type="number"
+                  min="1"
+                  max="100"
+                  value={adminForm.reward}
+                  onChange={(e) => setAdminForm({ ...adminForm, reward: e.target.value })}
+                  placeholder="15"
+                  className="w-28 border border-slate-300 rounded-xl px-3 py-2 text-sm"
+                />
+                <p className="text-xs text-slate-400">Commission % of each referred school's payment. Leave at 15 for default.</p>
+              </div>
+            )}
             <textarea value={adminForm.bio} onChange={(e) => setAdminForm({ ...adminForm, bio: e.target.value })} placeholder="Short bio (optional)" rows={3} className="w-full border border-slate-300 rounded-xl px-3 py-2 text-sm" />
             <button onClick={createAdmin} disabled={adminBusy} className="w-full bg-emerald-600 hover:bg-emerald-500 text-white rounded-xl py-2.5 text-sm font-bold disabled:opacity-40">
               {adminBusy ? 'Creating…' : adminForm.role === 'PARTNER' ? 'Create partner' : 'Create administrator'}

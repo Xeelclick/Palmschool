@@ -116,14 +116,21 @@ export const onSubscriptionApproved = onDocumentUpdated('subscriptions/{subscrip
 
   // Partner commission (if referred).
   if (partnerId) {
-    const commissionAmount = Math.round(paid * RATE * 100) / 100;
+    // Use the partner's configured reward rate (defaults to platform RATE).
+    let partnerRate = RATE;
+    const partnerRef = db.collection('users').doc(partnerId);
+    const partnerSnap = await partnerRef.get().catch(() => null);
+    const pRate = partnerSnap?.exists ? partnerSnap.data()?.commissionRate : null;
+    if (Number(pRate) > 0 && Number(pRate) <= 1) partnerRate = Number(pRate);
+
+    const commissionAmount = Math.round(paid * partnerRate * 100) / 100;
     const commissionRef = db.collection('commissions').doc();
     await commissionRef.set({
       partnerId,
       schoolId,
       subscriptionId: event.params.subscriptionId,
       subscriptionAmount: paid,
-      rate: RATE,
+      rate: partnerRate,
       commissionAmount,
       status: 'PENDING',
       term,
@@ -164,7 +171,7 @@ export const adminCreateUser = onCall(async (request) => {
     throw new HttpsError('permission-denied', 'Only a Super Admin can add administrators.');
   }
 
-  const { email, password, name, title, courseOfStudy, bio, profilePicture, role } = request.data || {};
+  const { email, password, name, title, courseOfStudy, bio, profilePicture, role, commissionRate } = request.data || {};
   if (!email || !password || !name) {
     throw new HttpsError('invalid-argument', 'Name, email and password are required.');
   }
@@ -172,6 +179,9 @@ export const adminCreateUser = onCall(async (request) => {
     throw new HttpsError('invalid-argument', 'Password must be at least 6 characters.');
   }
   const assignRole = role === 'ASSISTANT' ? 'ASSISTANT' : role === 'PARTNER' ? 'PARTNER' : 'SUPER_ADMIN';
+  const assignedRate = assignRole === 'PARTNER'
+    ? (Number(commissionRate) > 0 && Number(commissionRate) <= 1 ? Number(commissionRate) : RATE)
+    : RATE;
 
   const auth = getAuth();
   let authUid = '';
@@ -208,6 +218,7 @@ export const adminCreateUser = onCall(async (request) => {
     schoolId: '',
     referredBy: '',
     referralCode,
+    commissionRate: assignedRate,
     ...(assignRole === 'PARTNER' ? { earnings: { pending: 0, totalEarned: 0, paidOut: 0 } } : {}),
     createdAt: FieldValue.serverTimestamp(),
   }, { merge: true });
@@ -333,4 +344,75 @@ export const purgeAllTestData = onCall(async (request) => {
   if (count > 0) await batch.commit();
 
   return { ok: true, deletedSchools: schoolsSnap.size, deletedUsers: count };
+});
+
+/* ---------------------------------------------------------------- */
+/* 7. Super Admin terminates a partner (callable)                     */
+/*     Suspends the partner account so they can no longer sign in.    */
+/* ---------------------------------------------------------------- */
+export const terminatePartner = onCall(async (request) => {
+  superAdminCheck(request.auth?.uid);
+  if (!(await isSuperAdmin(request.auth!.uid!))) {
+    throw new HttpsError('permission-denied', 'Only a Super Admin can terminate partners.');
+  }
+  const uid = (request.data || {}).uid as string | undefined;
+  if (!uid) throw new HttpsError('invalid-argument', 'Partner uid is required.');
+
+  const snap = await db.collection('users').doc(uid).get();
+  if (!snap.exists) throw new HttpsError('not-found', 'Partner not found.');
+  if (snap.data()?.role !== 'PARTNER') throw new HttpsError('failed-precondition', 'Target is not a partner.');
+
+  await db.collection('users').doc(uid).update({ status: 'TERMINATED' });
+  return { ok: true };
+});
+
+/* ---------------------------------------------------------------- */
+/* 8. Super Admin reactivates a partner (callable)                    */
+/* ---------------------------------------------------------------- */
+export const reactivatePartner = onCall(async (request) => {
+  superAdminCheck(request.auth?.uid);
+  if (!(await isSuperAdmin(request.auth!.uid!))) {
+    throw new HttpsError('permission-denied', 'Only a Super Admin can reactivate partners.');
+  }
+  const uid = (request.data || {}).uid as string | undefined;
+  if (!uid) throw new HttpsError('invalid-argument', 'Partner uid is required.');
+
+  const snap = await db.collection('users').doc(uid).get();
+  if (!snap.exists) throw new HttpsError('not-found', 'Partner not found.');
+  if (snap.data()?.role !== 'PARTNER') throw new HttpsError('failed-precondition', 'Target is not a partner.');
+
+  await db.collection('users').doc(uid).update({ status: 'APPROVED' });
+  return { ok: true };
+});
+
+/* ---------------------------------------------------------------- */
+/* 9. Super Admin permanently deletes a partner + their commissions    */
+/* ---------------------------------------------------------------- */
+export const removePartner = onCall(async (request) => {
+  superAdminCheck(request.auth?.uid);
+  if (!(await isSuperAdmin(request.auth!.uid!))) {
+    throw new HttpsError('permission-denied', 'Only a Super Admin can delete partners.');
+  }
+  const uid = (request.data || {}).uid as string | undefined;
+  if (!uid) throw new HttpsError('invalid-argument', 'Partner uid is required.');
+
+  const snap = await db.collection('users').doc(uid).get();
+  if (!snap.exists) throw new HttpsError('not-found', 'Partner not found.');
+  if (snap.data()?.role !== 'PARTNER') throw new HttpsError('failed-precondition', 'Target is not a partner.');
+
+  // Remove all commissions belonging to this partner.
+  const commSnap = await db.collection('commissions').where('partnerId', '==', uid).get();
+  if (!commSnap.empty) {
+    const batch = db.batch();
+    commSnap.docs.forEach((d) => batch.delete(d.ref));
+    await batch.commit();
+  }
+
+  // Delete the partner's user record (and Firebase Auth account).
+  await db.collection('users').doc(uid).delete();
+  try {
+    await getAuth().deleteUser(uid);
+  } catch {}
+
+  return { ok: true };
 });

@@ -304,6 +304,41 @@ export const adminCreateUser = onCall(async (request) => {
 });
 
 /* ---------------------------------------------------------------- */
+/* 1b. Reclaim orphaned signup (Auth account with no profile)         */
+/* ---------------------------------------------------------------- */
+// Some earlier signups created a Firebase Auth account but the Firestore
+// profile write failed, leaving an orphaned Auth account (no profile doc).
+// These block re-registration with the same email. This callable removes the
+// orphaned Auth account so the user can register fresh — but never touches a
+// real account that has a profile.
+export const reclaimOrphanEmail = onCall(async (request) => {
+  const email = request.data && typeof request.data.email === 'string'
+    ? request.data.email.trim().toLowerCase()
+    : '';
+  if (!email) throw new HttpsError('invalid-argument', 'Email is required.');
+
+  const auth = getAuth();
+  let uid = '';
+  try {
+    const u = await auth.getUserByEmail(email);
+    uid = u.uid;
+  } catch (err: any) {
+    if (err && (err.code === 'auth/user-not-found' || err.code === 'auth/email-not-found')) {
+      return { status: 'new' };
+    }
+    throw new HttpsError('internal', 'Could not look up the account.');
+  }
+
+  // If a real profile exists, this is a genuine account — do not touch it.
+  const snap = await db.collection('users').doc(uid).get();
+  if (snap.exists) return { status: 'exists' };
+
+  // Orphaned Auth account with no profile → remove so a fresh signup works.
+  await auth.deleteUser(uid);
+  return { status: 'orphan_cleared' };
+});
+
+/* ---------------------------------------------------------------- */
 /* 5. Super Admin permanently deletes a school (callable)             */
 /*     Cascades: students, classes, subjects, fees, payments,         */
 /*     scores, reports, attendance, subscriptions, commissions,       */

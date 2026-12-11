@@ -2,7 +2,8 @@ import { useState } from 'react';
 import { useNavigate, Link } from 'react-router-dom';
 import { sendEmailVerification, fetchSignInMethodsForEmail } from 'firebase/auth';
 import { addDoc, collection, serverTimestamp, doc, updateDoc } from 'firebase/firestore';
-import { auth, db } from '../firebase';
+import { httpsCallable } from 'firebase/functions';
+import { auth, db, functions } from '../firebase';
 import { useAuth } from '../context/AuthContext';
 import { getReferralCode } from '../lib/referral';
 import { query, where, getDocs } from 'firebase/firestore';
@@ -14,6 +15,10 @@ function makeCode(prefix: string) {
   const tail = Math.random().toString(36).slice(2, 8).toUpperCase();
   return `${prefix}-${tail}`;
 }
+
+// Removes an orphaned Firebase Auth account (one with no Firestore profile) so
+// a user who was blocked by a stale "email already registered" can sign up.
+const reclaimOrphanEmailFn = httpsCallable(functions, 'reclaimOrphanEmail');
 
 type SignupRole = 'DIRECTOR' | 'TEACHER' | 'PARENT';
 
@@ -69,11 +74,19 @@ export default function Signup() {
       // Pre-flight: confirm this email isn't already registered in Firebase Auth.
       // This replaces the confusing raw "email already in use" error with a clear,
       // actionable message (and lets genuinely-new emails through without a false block).
-      const methods = await fetchSignInMethodsForEmail(auth, normalizedEmail);
+      let methods: string[] = [];
+      try { methods = await fetchSignInMethodsForEmail(auth, normalizedEmail); } catch {}
       if (methods.length > 0) {
-        const viaGoogle = methods.includes('google.com') ? ' You can sign in with Google using this email.' : '';
-        setError('This email is already registered. Please log in instead' + viaGoogle + ' — or use “Forgot password” to reset it.');
-        return;
+        // The email exists in Auth. If it's only an orphaned leftover account
+        // (no profile), reclaim it so a fresh signup can proceed; otherwise
+        // ask them to log in.
+        const reclaim = await reclaimOrphanEmailFn({ email: normalizedEmail }).catch(() => null);
+        const status = reclaim?.data?.status;
+        if (status !== 'orphan_cleared' && status !== 'new') {
+          const viaGoogle = methods.includes('google.com') ? ' You can sign in with Google using this email.' : '';
+          setError('This email is already registered. Please log in instead' + viaGoogle + ' — or use “Forgot password” to reset it.');
+          return;
+        }
       }
 
       let schoolId = '';

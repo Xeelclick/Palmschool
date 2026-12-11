@@ -5,7 +5,6 @@
  */
 import { onCall, HttpsError } from 'firebase-functions/v2/https';
 import { onDocumentCreated, onDocumentUpdated } from 'firebase-functions/v2/firestore';
-import { randomBytes } from 'crypto';
 import { getAuth } from 'firebase-admin/auth';
 import { getFirestore, FieldValue } from 'firebase-admin/firestore';
 import { initializeApp } from 'firebase-admin/app';
@@ -226,9 +225,12 @@ export const adminCreateUser = onCall(async (request) => {
     throw new HttpsError('permission-denied', 'Only a Super Admin can add administrators.');
   }
 
-  const { email, name, title, courseOfStudy, bio, profilePicture, role, commissionRate } = request.data || {};
-  if (!email || !name) {
-    throw new HttpsError('invalid-argument', 'Name and email are required.');
+  const { email, password, name, title, courseOfStudy, bio, profilePicture, role, commissionRate } = request.data || {};
+  if (!email || !password || !name) {
+    throw new HttpsError('invalid-argument', 'Name, email and password are required.');
+  }
+  if (String(password).length < 6) {
+    throw new HttpsError('invalid-argument', 'Password must be at least 6 characters.');
   }
   const normalizedEmail = String(email).trim().toLowerCase();
   const assignRole = role === 'ASSISTANT' ? 'ASSISTANT' : role === 'PARTNER' ? 'PARTNER' : 'SUPER_ADMIN';
@@ -240,10 +242,9 @@ export const adminCreateUser = onCall(async (request) => {
   const auth = getAuth();
   let authUid = '';
   try {
-    // A strong random temporary password is set server-side and never shown or
-    // shared. The user sets their real password via the emailed reset link.
-    const tempPassword = randomBytes(12).toString('base64url');
-    const created = await auth.createUser({ email: normalizedEmail, password: tempPassword, displayName: name });
+    // Create with the password the administrator typed (visible via the eye
+    // icon). The user is still emailed a reset link so they can set their own.
+    const created = await auth.createUser({ email: normalizedEmail, password: String(password), displayName: name });
     authUid = created.uid;
   } catch (err: any) {
     if (err && err.code === 'auth/email-already-exists') {

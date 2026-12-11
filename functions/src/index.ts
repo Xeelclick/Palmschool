@@ -221,7 +221,7 @@ export const adminCreateUser = onCall(async (request) => {
 /*     scores, reports, attendance, subscriptions, commissions,       */
 /*     parent invites, and every user account linked to the school.   */
 /* ---------------------------------------------------------------- */
-function superAdminCheck(callerUid: string) {
+function superAdminCheck(callerUid: string | undefined) {
   if (!callerUid) throw new HttpsError('unauthenticated', 'Sign in required.');
 }
 

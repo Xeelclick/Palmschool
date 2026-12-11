@@ -4,7 +4,7 @@
  * handling (grant director access + create 15% partner commission).
  */
 import { onCall, HttpsError } from 'firebase-functions/v2/https';
-import { onDocumentUpdated } from 'firebase-functions/v2/firestore';
+import { onDocumentCreated, onDocumentUpdated } from 'firebase-functions/v2/firestore';
 import { getAuth } from 'firebase-admin/auth';
 import { getFirestore, FieldValue } from 'firebase-admin/firestore';
 import { initializeApp } from 'firebase-admin/app';
@@ -12,6 +12,7 @@ import { initializeApp } from 'firebase-admin/app';
 initializeApp();
 const db = getFirestore();
 const RATE = 0.15;
+const APP_URL = 'https://www.palmschool.online';
 
 /* ---------------------------------------------------------------- */
 /* Resend email helper                                               */
@@ -86,6 +87,59 @@ export const sendWelcomeEmailOnApproval = onDocumentUpdated('users/{uid}', async
       <p>Role: <b>${after.role}</b> • School: <b>${after.schoolName || '—'}</b></p>
       <a href="https://schoolmanager.app/login" style="display:inline-block;background:#22c55e;color:#fff;padding:12px 24px;border-radius:8px;text-decoration:none">Go to dashboard</a>`)
   );
+});
+
+/* ---------------------------------------------------------------- */
+/* 2b. Welcome email on registration (parent / director / partner)     */
+/* ---------------------------------------------------------------- */
+export const sendWelcomeEmailOnRegistration = onDocumentCreated('users/{uid}', async (event) => {
+  const data = event.data?.data();
+  if (!data || !data.email) return;
+
+  const email = data.email;
+  const name = data.name || email.split('@')[0];
+  const role = data.role || '';
+  const code = data.referralCode || '';
+
+  let subject = 'Welcome to School Manager 🎓';
+  let inner = '';
+
+  if (role === 'PARTNER') {
+    const rate = Math.round((Number(data.commissionRate) || RATE) * 100);
+    const refLink = `${APP_URL}/signup?ref=${code}`;
+    subject = 'Welcome aboard, Partner! 🎉';
+    inner = `
+      <h2>Welcome onboard, ${name}!</h2>
+      <p>Thank you for joining as a <b>Partner</b> on School Manager.</p>
+      <p>You earn a <b>${rate}%</b> commission on every school you refer that subscribes.</p>
+      <p>Here is your unique referral link — share it with schools:</p>
+      <p><a href="${refLink}" style="display:inline-block;background:#22c55e;color:#fff;padding:12px 24px;border-radius:8px;text-decoration:none">${refLink}</a></p>
+      <p style="font-size:12px;color:#94a3b8">You can also copy it from your Partner Dashboard.</p>
+    `;
+  } else if (role === 'PARENT') {
+    subject = 'Welcome aboard, Parent! 🎓';
+    inner = `
+      <h2>Welcome onboard, ${name}!</h2>
+      <p>Your parent account is active. You will be able to view your children's results, reports and fee records once their school adds them.</p>
+      <p><a href="${APP_URL}/login" style="display:inline-block;background:#003366;color:#fff;padding:12px 24px;border-radius:8px;text-decoration:none">Log in</a></p>
+    `;
+  } else {
+    // School director (or staff) — awaiting approval.
+    subject = 'Welcome aboard! Your school is almost ready 📚';
+    inner = `
+      <h2>Welcome onboard, ${name}!</h2>
+      <p>Thank you for registering your school on School Manager.</p>
+      <p>Your account is now <b>pending approval</b>. Once a School Administrator approves it, you'll be able to set up classes, students, subjects and publish report cards.</p>
+      <p><a href="${APP_URL}/pending-approval" style="display:inline-block;background:#003366;color:#fff;padding:12px 24px;border-radius:8px;text-decoration:none">Check approval status</a></p>
+    `;
+  }
+
+  try {
+    await sendEmail(email, subject, shell(inner));
+  } catch (e) {
+    // Never let an email failure break the signup flow.
+    console.warn('[email] welcome email failed for', email, e);
+  }
 });
 
 /* ---------------------------------------------------------------- */

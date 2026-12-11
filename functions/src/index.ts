@@ -5,6 +5,7 @@
  */
 import { onCall, HttpsError } from 'firebase-functions/v2/https';
 import { onDocumentCreated, onDocumentUpdated } from 'firebase-functions/v2/firestore';
+import { randomBytes } from 'crypto';
 import { getAuth } from 'firebase-admin/auth';
 import { getFirestore, FieldValue } from 'firebase-admin/firestore';
 import { initializeApp } from 'firebase-admin/app';
@@ -225,28 +226,32 @@ export const adminCreateUser = onCall(async (request) => {
     throw new HttpsError('permission-denied', 'Only a Super Admin can add administrators.');
   }
 
-  const { email, password, name, title, courseOfStudy, bio, profilePicture, role, commissionRate } = request.data || {};
-  if (!email || !password || !name) {
-    throw new HttpsError('invalid-argument', 'Name, email and password are required.');
+  const { email, name, title, courseOfStudy, bio, profilePicture, role, commissionRate } = request.data || {};
+  if (!email || !name) {
+    throw new HttpsError('invalid-argument', 'Name and email are required.');
   }
-  if (String(password).length < 6) {
-    throw new HttpsError('invalid-argument', 'Password must be at least 6 characters.');
-  }
+  const normalizedEmail = String(email).trim().toLowerCase();
   const assignRole = role === 'ASSISTANT' ? 'ASSISTANT' : role === 'PARTNER' ? 'PARTNER' : 'SUPER_ADMIN';
   const assignedRate = assignRole === 'PARTNER'
     ? (Number(commissionRate) > 0 && Number(commissionRate) <= 1 ? Number(commissionRate) : RATE)
     : RATE;
+  const roleLabel = assignRole.replace(/_/g, ' ');
 
   const auth = getAuth();
   let authUid = '';
   try {
-    const created = await auth.createUser({ email, password, displayName: name });
+    // A strong random temporary password is set server-side and never shown or
+    // shared. The user sets their real password via the emailed reset link.
+    const tempPassword = randomBytes(12).toString('base64url');
+    const created = await auth.createUser({ email: normalizedEmail, password: tempPassword, displayName: name });
     authUid = created.uid;
   } catch (err: any) {
     if (err && err.code === 'auth/email-already-exists') {
-      const existing = await auth.getUserByEmail(email);
+      const existing = await auth.getUserByEmail(normalizedEmail);
       authUid = existing.uid;
-      await auth.updateUser(authUid, { displayName: name, password });
+      // Don't overwrite an existing password — the reset link lets the user set
+      // their own.
+      await auth.updateUser(authUid, { displayName: name }).catch(() => {});
     } else {
       throw new HttpsError('internal', 'Could not create user: ' + ((err && err.message) || ''));
     }
@@ -260,7 +265,7 @@ export const adminCreateUser = onCall(async (request) => {
   await db.collection('users').doc(authUid).set({
     uid: authUid,
     name,
-    email,
+    email: normalizedEmail,
     role: assignRole,
     status: 'APPROVED',
     title: title || '',
@@ -276,6 +281,22 @@ export const adminCreateUser = onCall(async (request) => {
     ...(assignRole === 'PARTNER' ? { earnings: { pending: 0, totalEarned: 0, paidOut: 0 } } : {}),
     createdAt: FieldValue.serverTimestamp(),
   }, { merge: true });
+
+  // Email a secure password-reset link so the user sets their own password.
+  try {
+    const resetUrl = await auth.generatePasswordResetLink(normalizedEmail, { url: APP_URL + '/login' });
+    await sendEmail(
+      normalizedEmail,
+      'Set your password — School Manager',
+      shell(`<h2>Hi ${name}, welcome aboard!</h2>
+        <p>An account has been created for you as <b>${roleLabel}</b> on School Manager.</p>
+        <p>For your security, please click below to set your password before signing in:</p>
+        <p><a href="${resetUrl}" style="display:inline-block;background:#003366;color:#fff;padding:12px 24px;border-radius:8px;text-decoration:none">Set my password</a></p>
+        <p style="font-size:12px;color:#94a3b8">This link expires shortly. If the button doesn't work, copy and paste this into your browser:<br/>${resetUrl}</p>`)
+    );
+  } catch (e) {
+    console.warn('[email] password-set email failed for', normalizedEmail, e);
+  }
 
   return { ok: true, uid: authUid, referralCode };
 });

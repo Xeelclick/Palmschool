@@ -297,12 +297,8 @@ export default function AdminDashboard() {
 
   const createAdmin = async () => {
     setAdminMsg(null);
-    if (!adminForm.name || !adminForm.email || !adminForm.password) {
-      setAdminMsg({ ok: false, text: 'Name, email and password are required.' });
-      return;
-    }
-    if (adminForm.password !== adminForm.confirm) {
-      setAdminMsg({ ok: false, text: 'Passwords do not match.' });
+    if (!adminForm.name || !adminForm.email) {
+      setAdminMsg({ ok: false, text: 'Name and email are required.' });
       return;
     }
     setAdminBusy(true);
@@ -310,7 +306,6 @@ export default function AdminDashboard() {
       const res = await adminCreateUserFn({
         name: adminForm.name,
         email: adminForm.email.trim().toLowerCase(),
-        password: adminForm.password,
         title: adminForm.title,
         courseOfStudy: adminForm.courseOfStudy,
         bio: adminForm.bio,
@@ -320,7 +315,7 @@ export default function AdminDashboard() {
       });
       const r = res.data as any;
       const roleLabel = adminForm.role === 'PARTNER' ? 'Partner' : adminForm.role === 'ASSISTANT' ? 'Assistant' : 'Administrator';
-      setAdminMsg({ ok: true, text: `${roleLabel} created successfully (${adminForm.email.trim().toLowerCase()}). They can now sign in on the portal.` });
+      setAdminMsg({ ok: true, text: `${roleLabel} created successfully (${adminForm.email.trim().toLowerCase()}). A link to set their password has been emailed to them.` });
       setAdminForm({ name: '', email: '', password: '', confirm: '', title: '', courseOfStudy: '', bio: '', role: 'SUPER_ADMIN', reward: '15' });
       setAdminPic('');
     } catch (err: any) {
@@ -668,7 +663,7 @@ export default function AdminDashboard() {
         <div className="space-y-6 max-w-xl">
           <div className="bg-white border border-slate-200 rounded-2xl p-6 space-y-4">
             <h2 className="text-lg font-bold">Create an account</h2>
-            <p className="text-sm text-slate-500">Create a login account for an administrator, assistant, or partner. Partners log in on the portal and can reset their own password.</p>
+            <p className="text-sm text-slate-500">Create a login account for an administrator, assistant, or partner. A secure password-set link is emailed to them automatically — they choose their own password.</p>
             <div className="flex items-center gap-4">
               {adminPic
                 ? <img src={adminPic} alt="Admin" className="w-16 h-16 rounded-full object-cover border border-slate-200" />
@@ -680,8 +675,9 @@ export default function AdminDashboard() {
             </div>
             <input value={adminForm.name} onChange={(e) => setAdminForm({ ...adminForm, name: e.target.value })} placeholder="Full name" className="w-full border border-slate-300 rounded-xl px-3 py-2 text-sm" />
             <input value={adminForm.email} onChange={(e) => setAdminForm({ ...adminForm, email: e.target.value })} placeholder="Email (login)" className="w-full border border-slate-300 rounded-xl px-3 py-2 text-sm" />
-            <input type="password" value={adminForm.password} onChange={(e) => setAdminForm({ ...adminForm, password: e.target.value })} placeholder="Password (min 6 chars)" className="w-full border border-slate-300 rounded-xl px-3 py-2 text-sm" />
-            <input type="password" value={adminForm.confirm} onChange={(e) => setAdminForm({ ...adminForm, confirm: e.target.value })} placeholder="Confirm password" className="w-full border border-slate-300 rounded-xl px-3 py-2 text-sm" />
+            <p className="text-xs text-slate-400 bg-slate-50 border border-slate-200 rounded-lg px-3 py-2">
+              🔐 No password needed here — the new account will receive an email with a secure link to set their own password.
+            </p>
             <input value={adminForm.title} onChange={(e) => setAdminForm({ ...adminForm, title: e.target.value })} placeholder="Title (e.g. Admin, Director of Studies)" className="w-full border border-slate-300 rounded-xl px-3 py-2 text-sm" />
             <input value={adminForm.courseOfStudy} onChange={(e) => setAdminForm({ ...adminForm, courseOfStudy: e.target.value })} placeholder="Course of study / discipline" className="w-full border border-slate-300 rounded-xl px-3 py-2 text-sm" />
             <select value={adminForm.role} onChange={(e) => setAdminForm({ ...adminForm, role: e.target.value })} className="w-full border border-slate-300 rounded-xl px-3 py-2 text-sm bg-white">

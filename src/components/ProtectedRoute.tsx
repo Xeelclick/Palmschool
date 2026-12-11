@@ -87,6 +87,11 @@ export default function ProtectedRoute({ roles, children }: Props) {
     return <Navigate to="/pending-approval" replace />;
   }
 
+  // Force users who signed in with a temporary password to reset it first.
+  if (profile.tempPassword) {
+    return <Navigate to="/set-password" replace />;
+  }
+
   if (!roles.includes(profile.role)) {
     return <Navigate to="/" replace />;
   }

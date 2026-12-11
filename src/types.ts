@@ -40,6 +40,7 @@ export interface UserProfile {
   bio?: string;
   profilePicture?: string; // base64 data URL of the user's photo
   createdAt?: string;
+  tempPassword?: boolean;   // signed in with a temporary password; must reset via email
 }
 
 export interface AcademicTermConfig {

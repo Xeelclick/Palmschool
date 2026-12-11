@@ -269,6 +269,7 @@ export const adminCreateUser = onCall(async (request) => {
     email: normalizedEmail,
     role: assignRole,
     status: 'APPROVED',
+    tempPassword: true,
     title: title || '',
     courseOfStudy: courseOfStudy || '',
     bio: bio || '',

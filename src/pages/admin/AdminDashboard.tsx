@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react';
 import { useSearchParams, Link } from 'react-router-dom';
-import { collection, onSnapshot, query, where, doc, updateDoc, getDocs, getDoc, serverTimestamp, setDoc } from 'firebase/firestore';
+import { collection, onSnapshot, query, where, orderBy, doc, updateDoc, getDocs, getDoc, serverTimestamp, setDoc } from 'firebase/firestore';
 import { httpsCallable } from 'firebase/functions';
 import { db, functions } from '../../firebase';
 import Layout from '../../components/Layout';
@@ -32,7 +32,7 @@ const terminatePartnerFn = httpsCallable(functions, 'terminatePartner');
 const reactivatePartnerFn = httpsCallable(functions, 'reactivatePartner');
 const removePartnerFn = httpsCallable(functions, 'removePartner');
 
-type Tab = 'overview' | 'approvals' | 'partners' | 'schools' | 'administrators' | 'profile' | 'control';
+type Tab = 'overview' | 'approvals' | 'partners' | 'schools' | 'administrators' | 'users' | 'profile' | 'control';
 
 interface Drill {
   classes: { id: string; name: string; [k: string]: any }[];
@@ -51,6 +51,7 @@ export default function AdminDashboard() {
   const [commissions, setCommissions] = useState<Commission[]>([]);
   const [schools, setSchools] = useState<School[]>([]);
   const [admins, setAdmins] = useState<UserProfile[]>([]);
+  const [allUsers, setAllUsers] = useState<UserProfile[]>([]);
   const [subs, setSubs] = useState<Subscription[]>([]);
 
   // overview stats
@@ -178,8 +179,13 @@ export default function AdminDashboard() {
   }, []);
 
   useEffect(() => {
-    const q = query(collection(db, 'users'), where('role', '==', 'SUPER_ADMIN'));
+    const q = query(collection(db, 'users'), where('role', 'in', ['SUPER_ADMIN', 'ASSISTANT']));
     return onSnapshot(q, (snap) => setAdmins(snap.docs.map((d) => ({ uid: d.id, ...d.data() } as UserProfile))));
+  }, []);
+
+  useEffect(() => {
+    const q = query(collection(db, 'users'), orderBy('createdAt', 'desc'));
+    return onSnapshot(q, (snap) => setAllUsers(snap.docs.map((d) => ({ uid: d.id, ...d.data() } as UserProfile))));
   }, []);
 
   useEffect(() => {
@@ -373,6 +379,7 @@ export default function AdminDashboard() {
     ['partners', 'Partners'],
     ['schools', 'Schools'],
     ['administrators', 'Administrators'],
+    ['users', 'All Users'],
     ['profile', 'My Profile'],
     ['control', 'Control'],
   ];
@@ -748,6 +755,79 @@ export default function AdminDashboard() {
         </div>
       )}
 
+      {tab === 'users' && (
+        <div className="space-y-4">
+          <div>
+            <h2 className="text-lg font-bold">All users</h2>
+            <p className="text-sm text-slate-500">{allUsers.length} registered account(s) — full monitoring view.</p>
+          </div>
+          <div className="bg-white border border-slate-200 rounded-2xl overflow-x-auto">
+            <table className="w-full text-left text-sm min-w-[900px]">
+              <thead className="bg-slate-50 text-slate-500 uppercase text-[11px] tracking-wide">
+                <tr>
+                  <th className="px-3 py-2">User</th>
+                  <th className="px-3 py-2">Email</th>
+                  <th className="px-3 py-2">Phone</th>
+                  <th className="px-3 py-2">Role</th>
+                  <th className="px-3 py-2">Status</th>
+                  <th className="px-3 py-2">School</th>
+                  <th className="px-3 py-2">Referral</th>
+                  <th className="px-3 py-2">Commission</th>
+                  <th className="px-3 py-2">Earnings</th>
+                  <th className="px-3 py-2">Title / Course</th>
+                  <th className="px-3 py-2">Joined</th>
+                </tr>
+              </thead>
+              <tbody>
+                {allUsers.map((u) => {
+                  const earnings = u.earnings || {};
+                  const ts: any = u.createdAt;
+                  const joined = ts && ts.seconds ? new Date(ts.seconds * 1000).toLocaleDateString() : (ts && typeof ts === 'string' ? new Date(ts).toLocaleDateString() : '—');
+                  return (
+                    <tr key={u.uid} className="border-t border-slate-100 align-top hover:bg-slate-50">
+                      <td className="px-3 py-2">
+                        <div className="flex items-center gap-2">
+                          {u.profilePicture
+                            ? <img src={u.profilePicture} alt="" className="w-8 h-8 rounded-full object-cover border border-slate-200" />
+                            : <div className="w-8 h-8 rounded-full bg-slate-200 flex items-center justify-center text-xs text-slate-500">{u.name?.charAt(0) || '?'}</div>}
+                          <span className="font-semibold whitespace-nowrap">{u.name}</span>
+                        </div>
+                      </td>
+                      <td className="px-3 py-2 whitespace-nowrap">{u.email}</td>
+                      <td className="px-3 py-2 whitespace-nowrap">{u.phone || '—'}</td>
+                      <td className="px-3 py-2"><span className="px-2 py-0.5 rounded-full bg-slate-100 text-slate-700 text-xs font-semibold">{u.role}</span></td>
+                      <td className="px-3 py-2">
+                        <span className={`px-2 py-0.5 rounded-full text-xs font-semibold ${u.status === 'APPROVED' ? 'bg-emerald-100 text-emerald-700' : 'bg-amber-100 text-amber-700'}`}>{u.status}</span>
+                      </td>
+                      <td className="px-3 py-2">
+                        {u.schoolName || '—'}
+                        {u.schoolCode ? <div className="text-[11px] text-slate-400">code: {u.schoolCode}</div> : null}
+                      </td>
+                      <td className="px-3 py-2 text-xs">
+                        {u.referralCode ? <div>code: {u.referralCode}</div> : null}
+                        {u.referredBy ? <div className="text-slate-400">referred by {u.referredBy}</div> : null}
+                      </td>
+                      <td className="px-3 py-2 whitespace-nowrap">{u.commissionRate != null ? Math.round(u.commissionRate * 100) + '%' : '—'}</td>
+                      <td className="px-3 py-2 whitespace-nowrap text-xs">
+                        <div>Pending: {formatNaira(earnings.pending || 0)}</div>
+                        <div>Earned: {formatNaira(earnings.totalEarned || 0)}</div>
+                      </td>
+                      <td className="px-3 py-2 text-xs">
+                        {u.title || '—'}
+                        {u.courseOfStudy ? <div className="text-slate-400">{u.courseOfStudy}</div> : null}
+                      </td>
+                      <td className="px-3 py-2 text-xs whitespace-nowrap">{joined}</td>
+                    </tr>
+                  );
+                })}
+                {allUsers.length === 0 && (
+                  <tr><td colSpan={11} className="px-3 py-6 text-center text-slate-400">Loading users…</td></tr>
+                )}
+              </tbody>
+            </table>
+          </div>
+        </div>
+      )}
       {tab === 'control' && (
         <div className="space-y-6 max-w-2xl">
           <div className="bg-white border border-slate-200 rounded-2xl p-6">

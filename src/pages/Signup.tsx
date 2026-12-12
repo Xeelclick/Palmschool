@@ -213,6 +213,13 @@ export default function Signup() {
             className="w-full border border-slate-300 rounded-xl px-4 py-2.5 text-sm focus:outline-none focus:ring-2 focus:ring-emerald-500" />
         )}
 
+        {role === 'PARENT' && (
+          <div className="text-sm bg-slate-50 border border-slate-200 rounded-xl p-3 text-slate-600">
+            Parents register with a <strong>school code</strong> or an <strong>invite link</strong> from your child's school.
+            {' '}<Link className="text-emerald-600 font-semibold underline" to="/parent/join">Register as a parent here</Link>.
+          </div>
+        )}
+
         <input required type="email" value={email} onChange={(e) => setEmail(e.target.value)} placeholder="Email"
           className="w-full border border-slate-300 rounded-xl px-4 py-2.5 text-sm focus:outline-none focus:ring-2 focus:ring-emerald-500" />
         <input required value={phone} onChange={(e) => setPhone(e.target.value)} placeholder="Phone number (e.g. 0801 234 5678)"

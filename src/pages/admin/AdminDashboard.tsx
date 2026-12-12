@@ -369,6 +369,13 @@ export default function AdminDashboard() {
         commissionRate: adminForm.role === 'PARTNER' ? (Number(adminForm.reward) || 15) / 100 : undefined,
       });
       const r = res.data as any;
+      // Safety net: force the new administrator active now. The cloud function
+      // should already set status=APPROVED, but if the deployed function lags,
+      // this guarantees they aren't stuck waiting for approval (super admin may
+      // update any user doc).
+      if (r?.uid) {
+        await updateDoc(doc(db, 'users', r.uid), { status: 'APPROVED' }).catch(() => {});
+      }
       const roleLabel = adminForm.role === 'PARTNER' ? 'Partner' : adminForm.role === 'ASSISTANT' ? 'Assistant' : 'Administrator';
       setAdminMsg({ ok: true, text: `${roleLabel} created successfully (${adminForm.email.trim().toLowerCase()}). They can sign in with the password you set — a secure reset link has also been emailed to them.` });
       setAdminForm({ name: '', email: '', password: '', confirm: '', title: '', courseOfStudy: '', bio: '', role: 'SUPER_ADMIN', reward: '15' });

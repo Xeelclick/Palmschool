@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { useNavigate, Link } from 'react-router-dom';
+import { useNavigate, Link, useSearchParams } from 'react-router-dom';
 import { sendEmailVerification, fetchSignInMethodsForEmail } from 'firebase/auth';
 import { addDoc, collection, serverTimestamp, doc, updateDoc } from 'firebase/firestore';
 import { httpsCallable } from 'firebase/functions';
@@ -32,8 +32,11 @@ export default function Signup() {
   const navigate = useNavigate();
   const { createUser } = useAuth();
   const { logoUrl: siteLogoUrl } = useSiteBrand();
+  const [searchParams] = useSearchParams();
+  const urlRole = searchParams.get('role');
+  const urlCode = searchParams.get('code') || '';
 
-  const [role, setRole] = useState<SignupRole>('DIRECTOR');
+  const [role, setRole] = useState<SignupRole>(urlRole === 'PARENT' ? 'PARENT' : urlRole === 'TEACHER' ? 'TEACHER' : 'DIRECTOR');
   const [surname, setSurname] = useState('');
   const [firstName, setFirstName] = useState('');
   const [middleName, setMiddleName] = useState('');
@@ -41,7 +44,7 @@ export default function Signup() {
   const [phone, setPhone] = useState('');
   const [password, setPassword] = useState('');
   const [schoolName, setSchoolName] = useState('');
-  const [schoolCode, setSchoolCode] = useState('');
+  const [schoolCode, setSchoolCode] = useState(urlCode);
   const [error, setError] = useState('');
   const [busy, setBusy] = useState(false);
   const [success, setSuccess] = useState('');
@@ -92,7 +95,7 @@ export default function Signup() {
       let schoolId = '';
       let createdSchoolCode = '';
 
-      if (role === 'TEACHER' && schoolCode.trim()) {
+      if ((role === 'TEACHER' || role === 'PARENT') && schoolCode.trim()) {
         // Resolve the school by code so staff link to the right school.
         const q = query(collection(db, 'schools'), where('code', '==', schoolCode.trim()));
         const snap = await getDocs(q);
@@ -108,7 +111,7 @@ export default function Signup() {
         email: normalizedEmail, password, name: fullName, phone,
         role,
         schoolName: role === 'DIRECTOR' ? schoolName.trim() : '',
-        schoolCode: role === 'DIRECTOR' ? (createdSchoolCode || '') : role === 'TEACHER' ? schoolCode.trim() : '',
+        schoolCode: role === 'DIRECTOR' ? (createdSchoolCode || '') : (role === 'TEACHER' || role === 'PARENT') ? schoolCode.trim() : '',
         schoolId: role === 'DIRECTOR' ? '' : schoolId,
         referredBy: referralCode || '',
         referralCode: '',

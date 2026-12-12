@@ -339,6 +339,27 @@ export const reclaimOrphanEmail = onCall(async (request) => {
 });
 
 /* ---------------------------------------------------------------- */
+/* 1c. Completely delete a user (Auth + profile) for super admin      */
+/* ---------------------------------------------------------------- */
+// Removes the user's Firebase Auth account and their Firestore profile so
+// they can register again from scratch. Super admin only.
+export const deleteUserCompletely = onCall(async (request) => {
+  if (!(await isSuperAdmin(request.auth?.uid))) {
+    throw new HttpsError('permission-denied', 'Admin only.');
+  }
+  const uid = request.data && typeof request.data.uid === 'string' ? request.data.uid : '';
+  if (!uid) throw new HttpsError('invalid-argument', 'User id is required.');
+
+  await db.collection('users').doc(uid).delete().catch(() => {});
+  try {
+    await getAuth().deleteUser(uid);
+  } catch (err: any) {
+    if (err && err.code !== 'auth/user-not-found') throw err;
+  }
+  return { ok: true };
+});
+
+/* ---------------------------------------------------------------- */
 /* 5. Super Admin permanently deletes a school (callable)             */
 /*     Cascades: students, classes, subjects, fees, payments,         */
 /*     scores, reports, attendance, subscriptions, commissions,       */

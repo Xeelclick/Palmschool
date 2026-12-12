@@ -82,14 +82,24 @@ export default function Signup() {
       if (methods.length > 0) {
         // The email exists in Auth. If it's only an orphaned leftover account
         // (no profile), reclaim it so a fresh signup can proceed; otherwise
-        // ask them to log in.
-        const reclaim = await reclaimOrphanEmailFn({ email: normalizedEmail }).catch(() => null);
-        const status = reclaim?.data?.status;
-        if (status !== 'orphan_cleared' && status !== 'new') {
+        // ask them to log in. Retry transient reclaim failures (network /
+        // cold function) before giving up.
+        let reclaimStatus = '';
+        for (let attempt = 0; attempt < 3; attempt++) {
+          const reclaim = await reclaimOrphanEmailFn({ email: normalizedEmail }).catch(() => null);
+          const st = reclaim?.data?.status;
+          if (st === 'orphan_cleared' || st === 'new') { reclaimStatus = st; break; }
+          if (st === 'exists') { reclaimStatus = 'exists'; break; }
+          // transient / undetermined -> retry
+        }
+        if (reclaimStatus === 'exists') {
+          // A genuine profile exists for this email — never touch it.
           const viaGoogle = methods.includes('google.com') ? ' You can sign in with Google using this email.' : '';
           setError('This email is already registered. Please log in instead' + viaGoogle + ' — or use “Forgot password” to reset it.');
           return;
         }
+        // If reclaim cleared the orphan (or couldn't determine), let createUser
+        // proceed / surface any genuine conflict below.
       }
 
       let schoolId = '';

@@ -214,10 +214,13 @@ export default function Signup() {
         )}
 
         {role === 'PARENT' && (
-          <div className="text-sm bg-slate-50 border border-slate-200 rounded-xl p-3 text-slate-600">
-            Parents register with a <strong>school code</strong> or an <strong>invite link</strong> from your child's school.
-            {' '}<Link className="text-emerald-600 font-semibold underline" to="/parent/join">Register as a parent here</Link>.
-          </div>
+          <>
+            <input value={schoolCode} onChange={(e) => setSchoolCode(e.target.value)} placeholder="School code (e.g. SCH-ABC123)"
+              className="w-full border border-slate-300 rounded-xl px-4 py-2.5 text-sm focus:outline-none focus:ring-2 focus:ring-emerald-500" />
+            <p className="text-[11px] text-slate-400 -mt-1">Ask your child's school for its code — you can also sign up with an invite link
+              {' '}<Link className="text-emerald-600 font-semibold underline" to="/parent/join">here</Link>.
+            </p>
+          </>
         )}
 
         <input required type="email" value={email} onChange={(e) => setEmail(e.target.value)} placeholder="Email"

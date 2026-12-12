@@ -179,7 +179,7 @@ export default function AdminDashboard() {
   }, []);
 
   useEffect(() => {
-    const q = query(collection(db, 'users'), where('role', '==', 'SUPER_ADMIN'));
+    const q = query(collection(db, 'users'), where('role', 'in', ['SUPER_ADMIN', 'ASSISTANT']));
     return onSnapshot(q, (snap) => setAdmins(snap.docs.map((d) => ({ uid: d.id, ...d.data() } as UserProfile))));
   }, []);
 
@@ -276,6 +276,9 @@ export default function AdminDashboard() {
     if (!window.confirm(`Permanently DELETE ${label} "${name}"? They will lose access immediately. This cannot be undone.`)) return;
     setAdminMsg(null);
     setDeletingUid(uid);
+    // Optimistically remove the row now so it disappears immediately; the live
+    // onSnapshot subscription re-adds it if the server delete fails.
+    setAdmins((prev) => prev.filter((a) => a.uid !== uid));
     try {
       await deleteUserCompletelyFn({ uid });
       setAdminMsg({ ok: true, text: `${name} permanently deleted.` });

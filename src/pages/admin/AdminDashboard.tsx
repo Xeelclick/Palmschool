@@ -102,8 +102,23 @@ export default function AdminDashboard() {
   };
 
   const setSchoolStatus = async (id: string, status: 'APPROVED' | 'SUSPENDED' | 'TERMINATED') => {
-    await updateDoc(doc(db, 'schools', id), { status });
+    setSchoolBusy(id);
+    // Optimistically reflect the change now; the live onSnapshot subscription
+    // reconciles with the server value (restoring it if the write fails).
+    setSchools((prev) => prev.map((s) => (s.id === id ? { ...s, status } : s)));
+    try {
+      await updateDoc(doc(db, 'schools', id), { status });
+      const label = status === 'APPROVED' ? 'approved/reopened' : status === 'SUSPENDED' ? 'suspended' : 'terminated';
+      setAdminMsg({ ok: true, text: `School ${label}.` });
+    } catch {
+      setAdminMsg({ ok: false, text: 'Could not update school status.' });
+    } finally {
+      setSchoolBusy(null);
+    }
   };
+
+  const [approvingUid, setApprovingUid] = useState<string | null>(null);
+  const [schoolBusy, setSchoolBusy] = useState<string | null>(null);
 
   const [deleteMsg, setDeleteMsg] = useState<{ ok: boolean; text: string } | null>(null);
   const [deleteBusy, setDeleteBusy] = useState<string | null>(null);
@@ -197,7 +212,17 @@ export default function AdminDashboard() {
   }, []);
 
   const approveUser = async (uid: string) => {
-    await updateDoc(doc(db, 'users', uid), { status: 'APPROVED' });
+    setApprovingUid(uid);
+    // Optimistically remove the row now; onSnapshot restores it if the write fails.
+    setPendingUsers((prev) => prev.filter((u) => u.uid !== uid));
+    try {
+      await updateDoc(doc(db, 'users', uid), { status: 'APPROVED' });
+      setAdminMsg({ ok: true, text: 'User approved.' });
+    } catch {
+      setAdminMsg({ ok: false, text: 'Could not approve user.' });
+    } finally {
+      setApprovingUid(null);
+    }
   };
 
   const approveSubscription = async (id: string, s: Subscription) => {
@@ -519,6 +544,7 @@ export default function AdminDashboard() {
       {tab === 'approvals' && (
         <div className="space-y-4">
           <h2 className="text-lg font-bold">Pending approvals</h2>
+          {adminMsg && <p className={`text-sm ${adminMsg.ok ? 'text-emerald-700' : 'text-red-600'}`}>{adminMsg.text}</p>}
           {pendingUsers.length === 0 && <p className="text-slate-500 text-sm">No pending users.</p>}
           {pendingUsers.map((u) => {
             const sch = schools.find((s) => s.directorId === u.uid || s.name === u.schoolName);
@@ -529,8 +555,8 @@ export default function AdminDashboard() {
                   <p className="text-sm text-slate-500">{u.email} • {u.role} • {u.schoolName || 'N/A'}</p>
                   {sch && <p className="text-xs text-slate-400">School status: {sch.status}</p>}
                 </div>
-                <button onClick={() => approveUser(u.uid)} className="px-4 py-2 bg-emerald-600 hover:bg-emerald-500 text-white rounded-xl text-sm font-bold">
-                  Approve
+                <button onClick={() => approveUser(u.uid)} disabled={approvingUid === u.uid} className="px-4 py-2 bg-emerald-600 hover:bg-emerald-500 text-white rounded-xl text-sm font-bold disabled:opacity-50">
+                  {approvingUid === u.uid ? '✓ Approved' : 'Approve'}
                 </button>
               </div>
             );
@@ -615,6 +641,7 @@ export default function AdminDashboard() {
       {tab === 'schools' && (
         <div className="space-y-4">
           <h2 className="text-lg font-bold">All schools (structure view)</h2>
+          {adminMsg && <p className={`text-sm ${adminMsg.ok ? 'text-emerald-700' : 'text-red-600'}`}>{adminMsg.text}</p>}
           <p className="text-sm text-slate-500">Expand any school to see its classes and students — read-only, for overview & teaching purposes.</p>
           {schools.length === 0 && <p className="text-slate-500 text-sm">No schools yet.</p>}
           {schools.map((s) => (
@@ -630,22 +657,22 @@ export default function AdminDashboard() {
                     {drill[s.id] ? 'Collapse' : 'View classes & students'}
                   </button>
                   {s.status === 'APPROVED' && (
-                    <button onClick={() => setSchoolStatus(s.id, 'SUSPENDED')} className="px-3 py-2 bg-amber-100 text-amber-700 border border-amber-200 rounded-xl text-sm font-bold">
+                    <button onClick={() => setSchoolStatus(s.id, 'SUSPENDED')} disabled={schoolBusy === s.id} className="px-3 py-2 bg-amber-100 text-amber-700 border border-amber-200 rounded-xl text-sm font-bold disabled:opacity-50">
                       Suspend
                     </button>
                   )}
                   {s.status === 'SUSPENDED' && (
-                    <button onClick={() => setSchoolStatus(s.id, 'APPROVED')} className="px-3 py-2 bg-emerald-100 text-emerald-700 border border-emerald-200 rounded-xl text-sm font-bold">
+                    <button onClick={() => setSchoolStatus(s.id, 'APPROVED')} disabled={schoolBusy === s.id} className="px-3 py-2 bg-emerald-100 text-emerald-700 border border-emerald-200 rounded-xl text-sm font-bold disabled:opacity-50">
                       Reinstate
                     </button>
                   )}
                   {s.status !== 'TERMINATED' && (
-                    <button onClick={() => setSchoolStatus(s.id, 'TERMINATED')} className="px-3 py-2 bg-red-100 text-red-700 border border-red-200 rounded-xl text-sm font-bold">
+                    <button onClick={() => setSchoolStatus(s.id, 'TERMINATED')} disabled={schoolBusy === s.id} className="px-3 py-2 bg-red-100 text-red-700 border border-red-200 rounded-xl text-sm font-bold disabled:opacity-50">
                       Terminate
                     </button>
                   )}
                   {s.status === 'TERMINATED' && (
-                    <button onClick={() => setSchoolStatus(s.id, 'APPROVED')} className="px-3 py-2 bg-emerald-100 text-emerald-700 border border-emerald-200 rounded-xl text-sm font-bold">
+                    <button onClick={() => setSchoolStatus(s.id, 'APPROVED')} disabled={schoolBusy === s.id} className="px-3 py-2 bg-emerald-100 text-emerald-700 border border-emerald-200 rounded-xl text-sm font-bold disabled:opacity-50">
                       Reopen
                     </button>
                   )}

@@ -33,12 +33,17 @@ const googleProvider = new GoogleAuthProvider();
 export function AuthProvider({ children }: { children: ReactNode }) {
   const [user, setUser] = useState<User | null>(null);
   const [profile, setProfile] = useState<UserProfile | null>(null);
-  const [loading, setLoading] = useState(true);
+  const [authReady, setAuthReady] = useState(false);
+  const [profileLoaded, setProfileLoaded] = useState(false);
 
+  // Loading only finishes once BOTH the auth state has resolved AND the user's
+  // profile document has been read. (If we flagged loading false at auth time,
+  // a hard refresh would briefly see user set + profile null and bounce a
+  // signed-in user to /complete-profile.)
   useEffect(() => {
     const unsub = onAuthStateChanged(auth, (u) => {
       setUser(u);
-      setLoading(false);
+      setAuthReady(true);
     });
     return unsub;
   }, []);
@@ -46,13 +51,18 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   useEffect(() => {
     if (!user) {
       setProfile(null);
+      setProfileLoaded(true);
       return;
     }
+    setProfileLoaded(false);
     const unsub = onSnapshot(doc(db, 'users', user.uid), (snap) => {
       setProfile(snap.exists() ? (snap.data() as UserProfile) : null);
+      setProfileLoaded(true);
     });
     return unsub;
   }, [user]);
+
+  const loading = !authReady || !profileLoaded;
 
   const createUser = async (opts) => {
     const { createUserWithEmailAndPassword } = await import('firebase/auth');

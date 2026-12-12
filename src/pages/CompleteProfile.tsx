@@ -1,7 +1,6 @@
 import { useState } from 'react';
 import { useNavigate } from 'react-router-dom';
-import { sendEmailVerification } from 'firebase/auth';
-import { addDoc, collection, serverTimestamp, doc, updateDoc } from 'firebase/firestore';
+import { addDoc, collection, query, where, getDocs, serverTimestamp, doc, updateDoc } from 'firebase/firestore';
 import { auth, db } from '../firebase';
 import { useAuth } from '../context/AuthContext';
 import { getReferralCode } from '../lib/referral';
@@ -19,6 +18,7 @@ export default function CompleteProfile() {
 
   const [role, setRole] = useState<Role>('DIRECTOR');
   const [schoolName, setSchoolName] = useState('');
+  const [schoolCode, setSchoolCode] = useState('');
   const [error, setError] = useState('');
   const [busy, setBusy] = useState(false);
 
@@ -29,26 +29,35 @@ export default function CompleteProfile() {
     setBusy(true);
     setError('');
     try {
-      if (role === 'DIRECTOR' && !schoolName.trim()) throw new Error('Enter your school name.');
-
       let schoolId = '';
       let schoolCode = '';
-      // A director creates their school (they are already signed in here),
-      // declaring themselves the director so the Firestore create rule is met.
-      if (role === 'DIRECTOR' && auth.currentUser) {
-        schoolCode = makeCode('SCH').slice(4);
-        const schoolRef = await addDoc(collection(db, 'schools'), {
-          name: schoolName.trim(),
-          code: schoolCode,
-          status: 'PENDING',
-          inviteToken: makeCode('SCH'),
-          studentCount: 0,
-          directorId: auth.currentUser.uid,
-          directorName: auth.currentUser.displayName || auth.currentUser.email || 'Director',
-          directorEmail: auth.currentUser.email || '',
-          createdAt: serverTimestamp(),
-        });
-        schoolId = schoolRef.id;
+
+      if (role === 'DIRECTOR') {
+        if (!schoolName.trim()) throw new Error('Enter your school name.');
+        // A director creates their school (they are already signed in here),
+        // declaring themselves the director so the Firestore create rule is met.
+        if (auth.currentUser) {
+          schoolCode = makeCode('SCH').slice(4);
+          const schoolRef = await addDoc(collection(db, 'schools'), {
+            name: schoolName.trim(),
+            code: schoolCode,
+            status: 'PENDING',
+            inviteToken: makeCode('SCH'),
+            studentCount: 0,
+            directorId: auth.currentUser.uid,
+            directorName: auth.currentUser.displayName || auth.currentUser.email || 'Director',
+            directorEmail: auth.currentUser.email || '',
+            createdAt: serverTimestamp(),
+          });
+          schoolId = schoolRef.id;
+        }
+      } else {
+        // Staff or parent: resolve the school by invite code so they're attached.
+        if (!schoolCode.trim()) throw new Error('Enter your school invite code to join your school.');
+        const q = query(collection(db, 'schools'), where('code', '==', schoolCode.trim()));
+        const snap = await getDocs(q);
+        if (snap.empty) throw new Error('No school found with that invite code.');
+        schoolId = snap.docs[0].id;
       }
 
       await completeProfile({
@@ -56,11 +65,12 @@ export default function CompleteProfile() {
         schoolName: role === 'DIRECTOR' ? schoolName.trim() : '',
         referredBy: referral || '',
         schoolId,
-        schoolCode,
+        schoolCode: role === 'DIRECTOR' ? '' : schoolCode.trim(),
       });
 
-      await sendEmailVerification(auth.currentUser!).catch(() => {}); // best-effort
-      navigate('/verify-email');
+      // Google accounts are already verified — route straight to their home,
+      // or to pending approval for staff/directors awaiting admin approval.
+      navigate(role === 'PARENT' ? '/parent' : '/pending-approval');
     } catch (err: any) {
       setError(err.message || 'Could not complete profile.');
     } finally {
@@ -98,6 +108,11 @@ export default function CompleteProfile() {
             👨‍👩‍👧 Parent
           </button>
         </div>
+
+        {(role === 'TEACHER' || role === 'PARENT') && (
+          <input value={schoolCode} onChange={(e) => setSchoolCode(e.target.value)} placeholder="School invite code (from your director)"
+            className="w-full border border-slate-300 rounded-xl px-4 py-2.5 text-sm focus:outline-none focus:ring-2 focus:ring-emerald-500" />
+        )}
 
         {role === 'DIRECTOR' && (
           <input required value={schoolName} onChange={(e) => setSchoolName(e.target.value)} placeholder="School name"

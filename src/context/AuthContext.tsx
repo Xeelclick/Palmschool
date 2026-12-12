@@ -1,6 +1,6 @@
 import { createContext, useContext, useEffect, useState, ReactNode } from 'react';
 import { onAuthStateChanged, User, GoogleAuthProvider, signInWithPopup } from 'firebase/auth';
-import { doc, onSnapshot, setDoc, getDoc, serverTimestamp } from 'firebase/firestore';
+import { doc, onSnapshot, setDoc, serverTimestamp } from 'firebase/firestore';
 import { auth, db } from '../firebase';
 import { UserProfile, Role, UserStatus } from '../types';
 
@@ -76,28 +76,11 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   };
 
   const googleSignIn = async () => {
-    const cred = await signInWithPopup(auth, googleProvider);
-    // On first Google sign-in, auto-create a real member profile so the user
-    // is saved as a registered member (role: PARENT by default; can be upgraded
-    // by a Super Admin later).
-    const uid = cred.user.uid;
-    const existing = await getDoc(doc(db, 'users', uid));
-    if (!existing.exists()) {
-      await setDoc(doc(db, 'users', uid), {
-        uid,
-        name: cred.user.displayName || cred.user.email?.split('@')[0] || 'User',
-        email: cred.user.email || '',
-        phone: '',
-        role: 'PARENT',
-        status: 'APPROVED',
-        schoolName: '',
-        schoolCode: '',
-        schoolId: '',
-        referredBy: '',
-        referralCode: '',
-        createdAt: serverTimestamp(),
-      });
-    }
+    // Sign in only — do NOT auto-create a profile here. New Google users have
+    // no profile yet, so ProtectedRoute sends them to /complete-profile where
+    // they pick their role (parent / staff / director) and enter their school
+    // invite code before an account is created.
+    await signInWithPopup(auth, googleProvider);
   };
 
   // For Google sign-in users who have no profile yet: complete their setup.
@@ -108,7 +91,9 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       name: user.displayName || user.email?.split('@')[0] || 'User',
       email: user.email || '',
       role: opts.role,
-      status: 'PENDING' as UserStatus,
+      // Parents auto-activate (they only see their own children); staff & directors
+      // remain PENDING until a Super Admin approves them.
+      status: (opts.role === 'PARENT' ? 'APPROVED' : 'PENDING') as UserStatus,
       schoolName: opts.schoolName || '',
       schoolCode: opts.schoolCode || '',
       schoolId: opts.schoolId || '',

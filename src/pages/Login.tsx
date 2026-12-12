@@ -1,7 +1,8 @@
 import { useState } from 'react';
 import { useNavigate, Link } from 'react-router-dom';
 import { signInWithEmailAndPassword } from 'firebase/auth';
-import { auth } from '../firebase';
+import { doc, getDoc } from 'firebase/firestore';
+import { auth, db } from '../firebase';
 import { useAuth } from '../context/AuthContext';
 import { useSiteBrand } from '../context/SiteBrandContext';
 import PasswordInput from '../components/PasswordInput';
@@ -107,7 +108,16 @@ export default function Login() {
             onClick={async () => {
               try {
                 await googleSignIn();
-                navigate('/');
+                // New Google users have no profile yet — send them to choose their
+                // role and enter their school invite code. Returning users go
+                // straight to the app.
+                const uid = auth.currentUser?.uid;
+                if (uid) {
+                  const snap = await getDoc(doc(db, 'users', uid));
+                  navigate(snap.exists() ? '/' : '/complete-profile');
+                } else {
+                  navigate('/');
+                }
               } catch (err: any) {
                 setError(err.message || 'Google sign-in failed.');
               }

@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { collection, onSnapshot, query, where, doc, getDoc, addDoc, serverTimestamp } from 'firebase/firestore';
 import jsPDF from 'jspdf';
 import { db } from '../../firebase';
@@ -29,8 +29,11 @@ export default function ParentDashboard() {
   const [attendance, setAttendance] = useState<AttendanceRow[]>([]);
   const [fees, setFees] = useState<StudentFeeRecord[]>([]);
   const [evidence, setEvidence] = useState<PaymentEvidence[]>([]);
-  const [school, setSchool] = useState<any>(null);
-  const [director, setDirector] = useState<any>(null);
+  // Per-school details keyed by schoolId, so a parent with children at multiple
+  // schools sees each child's own school info (name, logo, director, etc.).
+  const [schools, setSchools] = useState<Record<string, any>>({});
+  const [directors, setDirectors] = useState<Record<string, any>>({});
+  const loadedSchoolsRef = useRef<Set<string>>(new Set());
   const [tab, setTab] = useState('results');
 
   // payment evidence form
@@ -51,17 +54,23 @@ export default function ParentDashboard() {
       const list = snap.docs.map((d) => ({ id: d.id, ...d.data() } as Student));
       setChildren(list);
       setSelectedId((prev) => prev || list[0]?.id || '');
-      if (list[0]?.schoolId) {
-        getDoc(doc(db, 'schools', list[0].schoolId)).then((s) => {
-          if (s.exists()) {
-            setSchool({ id: s.id, ...s.data() });
-            const dirId = s.data().directorId;
-            if (dirId) getDoc(doc(db, 'users', dirId)).then((du) => {
-              if (du.exists()) setDirector(du.data());
-            });
+      // Fetch each distinct school (and its director) once, so children from
+      // different schools all show their own school details.
+      const ids = Array.from(new Set(list.map((c) => c.schoolId).filter(Boolean))) as string[];
+      ids.forEach(async (sid) => {
+        if (loadedSchoolsRef.current.has(sid)) return;
+        loadedSchoolsRef.current.add(sid);
+        const s = await getDoc(doc(db, 'schools', sid)).catch(() => null);
+        if (s && s.exists()) {
+          const data = { id: s.id, ...s.data() };
+          setSchools((prev) => ({ ...prev, [sid]: data }));
+          const dirId = s.data().directorId;
+          if (dirId) {
+            const du = await getDoc(doc(db, 'users', dirId)).catch(() => null);
+            if (du && du.exists()) setDirectors((prev) => ({ ...prev, [sid]: du.data() }));
           }
-        });
-      }
+        }
+      });
     });
   }, [email]);
 
@@ -81,6 +90,8 @@ export default function ParentDashboard() {
   }, [selectedId]);
 
   const child = children.find((c) => c.id === selectedId) || null;
+  const school = child ? schools[child.schoolId || ''] : null;
+  const director = child ? directors[child.schoolId || ''] : null;
   const avg = scores.length ? Math.round(scores.reduce((a, s) => a + (s.total || 0), 0) / scores.length) : 0;
   const fee = fees[fees.length - 1];
 
@@ -182,7 +193,7 @@ export default function ParentDashboard() {
                 className={`text-left border rounded-2xl p-4 ${c.id === selectedId ? 'border-emerald-600 bg-emerald-50' : 'border-slate-200 bg-white'}`}>
                 <p className="font-bold">{c.fullName}</p>
                 <p className="text-sm text-slate-500">{c.className}</p>
-                <p className="text-xs text-slate-400">{c.admissionNumber || ''}</p>
+                <p className="text-xs text-slate-400">{schools[c.schoolId || '']?.name || ''}{c.admissionNumber ? ` · ${c.admissionNumber}` : ''}</p>
               </button>
             ))}
           </div>

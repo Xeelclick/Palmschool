@@ -92,53 +92,89 @@ export const sendWelcomeEmailOnApproval = onDocumentUpdated('users/{uid}', async
 /* ---------------------------------------------------------------- */
 /* 2b. Welcome email on registration (parent / director / partner)     */
 /* ---------------------------------------------------------------- */
-export const sendWelcomeEmailOnRegistration = onDocumentCreated('users/{uid}', async (event) => {
-  const data = event.data?.data();
-  if (!data || !data.email) return;
+// Roles that are school staff (get a staff onboarding email rather than the
+// school-director pending-approval email).
+const STAFF_ROLES = ['TEACHER', 'FORM_MASTER', 'ADMIN_OFFICER', 'EXAM_OFFICER'];
 
-  const email = data.email;
-  const name = data.name || email.split('@')[0];
-  const role = data.role || '';
-  const code = data.referralCode || '';
-
-  let subject = 'Welcome to School Manager 🎓';
-  let inner = '';
+// Build role-specific welcome/onboarding email content.
+function welcomeContentForRole(role: string, data: any): { subject: string; inner: string } {
+  const email = typeof data.email === 'string' ? data.email : '';
+  const name = (typeof data.name === 'string' && data.name) || email.split('@')[0] || 'there';
+  const code = typeof data.referralCode === 'string' ? data.referralCode : '';
+  const schoolName = typeof data.schoolName === 'string' ? data.schoolName : '';
 
   if (role === 'PARTNER') {
     const rate = Math.round((Number(data.commissionRate) || RATE) * 100);
     const refLink = `${APP_URL}/signup?ref=${code}`;
-    subject = 'Welcome aboard, Partner! 🎉';
-    inner = `
-      <h2>Welcome onboard, ${name}!</h2>
-      <p>Thank you for joining as a <b>Partner</b> on School Manager.</p>
-      <p>You earn a <b>${rate}%</b> commission on every school you refer that subscribes.</p>
-      <p>Here is your unique referral link — share it with schools:</p>
-      <p><a href="${refLink}" style="display:inline-block;background:#22c55e;color:#fff;padding:12px 24px;border-radius:8px;text-decoration:none">${refLink}</a></p>
-      <p style="font-size:12px;color:#94a3b8">You can also copy it from your Partner Dashboard.</p>
-    `;
-  } else if (role === 'PARENT') {
-    subject = 'Welcome aboard, Parent! 🎓';
-    inner = `
-      <h2>Welcome onboard, ${name}!</h2>
-      <p>Your parent account is active. You will be able to view your children's results, reports and fee records once their school adds them.</p>
-      <p><a href="${APP_URL}/login" style="display:inline-block;background:#003366;color:#fff;padding:12px 24px;border-radius:8px;text-decoration:none">Log in</a></p>
-    `;
-  } else {
-    // School director (or staff) — awaiting approval.
-    subject = 'Welcome aboard! Your school is almost ready 📚';
-    inner = `
-      <h2>Welcome onboard, ${name}!</h2>
-      <p>Thank you for registering your school on School Manager.</p>
-      <p>Your account is now <b>pending approval</b>. Once a School Administrator approves it, you'll be able to set up classes, students, subjects and publish report cards.</p>
-      <p><a href="${APP_URL}/pending-approval" style="display:inline-block;background:#003366;color:#fff;padding:12px 24px;border-radius:8px;text-decoration:none">Check approval status</a></p>
-    `;
+    return {
+      subject: 'Welcome aboard, Partner! 🎉',
+      inner: `
+        <h2>Welcome onboard, ${name}!</h2>
+        <p>Thank you for joining as a <b>Partner</b> on Palmschool.</p>
+        <p>You earn a <b>${rate}%</b> commission on every school you refer that subscribes.</p>
+        <p>Here is your unique referral link — share it with schools:</p>
+        <p><a href="${refLink}" style="display:inline-block;background:#22c55e;color:#fff;padding:12px 24px;border-radius:8px;text-decoration:none">${refLink}</a></p>
+        <p style="font-size:12px;color:#94a3b8">You can also copy it from your Partner Dashboard.</p>`,
+    };
   }
 
+  if (role === 'PARENT') {
+    return {
+      subject: 'Welcome aboard, Parent! 🎓',
+      inner: `
+        <h2>Welcome onboard, ${name}!</h2>
+        <p>Your parent account is active on Palmschool.</p>
+        <p>You will be able to view your children's results, reports and fee records once their school adds them.</p>
+        <p><a href="${APP_URL}/login" style="display:inline-block;background:#003366;color:#fff;padding:12px 24px;border-radius:8px;text-decoration:none">Log in</a></p>`,
+    };
+  }
+
+  if (role === 'ASSISTANT') {
+    return {
+      subject: 'Welcome aboard, Assistant Admin! 🛠️',
+      inner: `
+        <h2>Welcome onboard, ${name}!</h2>
+        <p>You have been granted <b>Assistant Admin</b> access on Palmschool.</p>
+        <p>From your dashboard you can monitor all schools, users, partners and platform activity alongside the Super Admin.</p>
+        <p><a href="${APP_URL}/admin" style="display:inline-block;background:#003366;color:#fff;padding:12px 24px;border-radius:8px;text-decoration:none">Open Admin Dashboard</a></p>`,
+    };
+  }
+
+  if (STAFF_ROLES.includes(role)) {
+    const label = role.replace(/_/g, ' ');
+    return {
+      subject: `Welcome aboard, ${label}! 📘`,
+      inner: `
+        <h2>Welcome onboard, ${name}!</h2>
+        <p>You have been added as <b>${label}</b>${schoolName ? ` at <b>${schoolName}</b>` : ''} on Palmschool.</p>
+        <p>Once your school activates your account, you'll be able to manage students, classes, results and attendance.</p>
+        <p><a href="${APP_URL}/login" style="display:inline-block;background:#003366;color:#fff;padding:12px 24px;border-radius:8px;text-decoration:none">Log in</a></p>`,
+    };
+  }
+
+  // Default: school Director (or unknown role) — awaiting approval.
+  return {
+    subject: 'Welcome aboard! Your school is almost ready 📚',
+    inner: `
+      <h2>Welcome onboard, ${name}!</h2>
+      <p>Thank you for registering your school on Palmschool.</p>
+      <p>Your account is now <b>pending approval</b>. Once a School Administrator approves it, you'll be able to set up classes, students, subjects and publish report cards.</p>
+      <p><a href="${APP_URL}/pending-approval" style="display:inline-block;background:#003366;color:#fff;padding:12px 24px;border-radius:8px;text-decoration:none">Check approval status</a></p>`,
+  };
+}
+
+export const sendWelcomeEmailOnRegistration = onDocumentCreated('users/{uid}', async (event) => {
+  const data = event.data?.data();
+  if (!data || !data.email) return;
+
+  const role = typeof data.role === 'string' ? data.role : '';
+  const { subject, inner } = welcomeContentForRole(role, data);
+
   try {
-    await sendEmail(email, subject, shell(inner));
+    await sendEmail(data.email, subject, shell(inner));
   } catch (e) {
     // Never let an email failure break the signup flow.
-    console.warn('[email] welcome email failed for', email, e);
+    console.warn('[email] welcome email failed for', data.email, e);
   }
 });
 
@@ -285,13 +321,27 @@ export const adminCreateUser = onCall(async (request) => {
   }, { merge: true });
 
   // Email a secure password-reset link so the user sets their own password.
+  // Subject and intro are tailored to the role (partner vs assistant admin).
   try {
     const resetUrl = await auth.generatePasswordResetLink(normalizedEmail, { url: APP_URL + '/login' });
+    const welcome = welcomeContentForRole(assignRole, {
+      email: normalizedEmail,
+      name,
+      referralCode,
+      commissionRate: assignedRate,
+    });
+    const roleNote =
+      assignRole === 'PARTNER'
+        ? `As a Partner you'll earn a <b>${Math.round(assignedRate * 100)}%</b> commission on every school you refer.`
+        : assignRole === 'ASSISTANT'
+        ? 'As an Assistant Admin you\u2019ll help oversee schools, users and partners from the admin dashboard.'
+        : 'You\u2019ll help manage the Palmschool platform.';
     await sendEmail(
       normalizedEmail,
-      'Set your password — School Manager',
+      welcome.subject,
       shell(`<h2>Hi ${name}, welcome aboard!</h2>
-        <p>An account has been created for you as <b>${roleLabel}</b> on School Manager.</p>
+        <p>An account has been created for you as <b>${roleLabel}</b> on Palmschool.</p>
+        <p>${roleNote}</p>
         <p>For your security, please click below to set your password before signing in:</p>
         <p><a href="${resetUrl}" style="display:inline-block;background:#003366;color:#fff;padding:12px 24px;border-radius:8px;text-decoration:none">Set my password</a></p>
         <p style="font-size:12px;color:#94a3b8">This link expires shortly. If the button doesn't work, copy and paste this into your browser:<br/>${resetUrl}</p>`)

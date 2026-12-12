@@ -31,6 +31,7 @@ const purgeAllFn = httpsCallable(functions, 'purgeAllTestData');
 const terminatePartnerFn = httpsCallable(functions, 'terminatePartner');
 const reactivatePartnerFn = httpsCallable(functions, 'reactivatePartner');
 const removePartnerFn = httpsCallable(functions, 'removePartner');
+const deleteUserCompletelyFn = httpsCallable(functions, 'deleteUserCompletely');
 
 type Tab = 'overview' | 'approvals' | 'partners' | 'schools' | 'administrators' | 'users' | 'profile' | 'control';
 
@@ -233,6 +234,7 @@ export default function AdminDashboard() {
 
   const [partnerBusy, setPartnerBusy] = useState<string | null>(null);
   const [partnerMsg, setPartnerMsg] = useState<{ ok: boolean; text: string } | null>(null);
+  const [assistantBusy, setAssistantBusy] = useState<string | null>(null);
 
   const handleTerminatePartner = async (uid: string, name: string) => {
     if (!window.confirm(`Terminate partner "${name}"? They will no longer be able to sign in.`)) return;
@@ -272,6 +274,20 @@ export default function AdminDashboard() {
       setPartnerMsg({ ok: false, text: err?.message || 'Failed to delete partner.' });
     } finally {
       setPartnerBusy(null);
+    }
+  };
+
+  const handleDeleteAssistant = async (uid: string, name: string) => {
+    if (!window.confirm(`Permanently DELETE assistant "${name}"? They will lose access immediately. This cannot be undone.`)) return;
+    setAdminMsg(null);
+    setAssistantBusy(uid);
+    try {
+      await deleteUserCompletelyFn({ uid });
+      setAdminMsg({ ok: true, text: `${name} permanently deleted.` });
+    } catch (err: any) {
+      setAdminMsg({ ok: false, text: err?.message || 'Failed to delete assistant.' });
+    } finally {
+      setAssistantBusy(null);
     }
   };
 
@@ -747,6 +763,12 @@ export default function AdminDashboard() {
                     <p className="font-semibold text-sm">{a.name} {a.uid === user?.uid ? '(you)' : ''}</p>
                     <p className="text-xs text-slate-500">{a.email} • {a.role === 'ASSISTANT' ? 'Assistant' : 'Administrator'} {a.courseOfStudy ? '• ' + a.courseOfStudy : ''}</p>
                   </div>
+                  {a.role === 'ASSISTANT' && a.uid !== user?.uid && (
+                    <button onClick={() => handleDeleteAssistant(a.uid, a.name)} disabled={assistantBusy === a.uid}
+                      className="ml-auto text-xs px-3 py-1 rounded-lg bg-red-50 text-red-600 hover:bg-red-100 font-semibold disabled:opacity-50">
+                      {assistantBusy === a.uid ? 'Deleting…' : '🗑 Delete'}
+                    </button>
+                  )}
                 </div>
               ))}
               {admins.length === 0 && <p className="text-sm text-slate-500">No administrators found.</p>}
@@ -807,7 +829,7 @@ export default function AdminDashboard() {
                         {u.referralCode ? <div>code: {u.referralCode}</div> : null}
                         {u.referredBy ? <div className="text-slate-400">referred by {u.referredBy}</div> : null}
                       </td>
-                      <td className="px-3 py-2 whitespace-nowrap">{u.commissionRate != null ? Math.round(u.commissionRate * 100) + '%' : '—'}</td>
+                      <td className="px-3 py-2 whitespace-nowrap">{u.role === 'ASSISTANT' ? 'Salaried' : u.commissionRate != null ? Math.round(u.commissionRate * 100) + '%' : '—'}</td>
                       <td className="px-3 py-2 whitespace-nowrap text-xs">
                         <div>Pending: {formatNaira(earnings.pending || 0)}</div>
                         <div>Earned: {formatNaira(earnings.totalEarned || 0)}</div>

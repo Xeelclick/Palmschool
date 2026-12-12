@@ -270,9 +270,11 @@ export const adminCreateUser = onCall(async (request) => {
   }
   const normalizedEmail = String(email).trim().toLowerCase();
   const assignRole = role === 'ASSISTANT' ? 'ASSISTANT' : role === 'PARTNER' ? 'PARTNER' : 'SUPER_ADMIN';
+  // Only Partners carry a commission rate. Assistant admins and super admins
+  // are salaried roles and must never be assigned a partner commission.
   const assignedRate = assignRole === 'PARTNER'
     ? (Number(commissionRate) > 0 && Number(commissionRate) <= 1 ? Number(commissionRate) : RATE)
-    : RATE;
+    : 0;
   const roleLabel = assignRole.replace(/_/g, ' ');
 
   const auth = getAuth();
@@ -315,7 +317,7 @@ export const adminCreateUser = onCall(async (request) => {
     schoolId: '',
     referredBy: '',
     referralCode,
-    commissionRate: assignedRate,
+    ...(assignRole === 'PARTNER' ? { commissionRate: assignedRate } : {}),
     ...(assignRole === 'PARTNER' ? { earnings: { pending: 0, totalEarned: 0, paidOut: 0 } } : {}),
     createdAt: FieldValue.serverTimestamp(),
   }, { merge: true });

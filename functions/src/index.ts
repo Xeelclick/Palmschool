@@ -369,7 +369,8 @@ function superAdminCheck(callerUid: string | undefined) {
   if (!callerUid) throw new HttpsError('unauthenticated', 'Sign in required.');
 }
 
-async function isSuperAdmin(uid: string): Promise<boolean> {
+async function isSuperAdmin(uid?: string): Promise<boolean> {
+  if (!uid) return false;
   const snap = await db.collection('users').doc(uid).get();
   return snap.exists && snap.data()!.role === 'SUPER_ADMIN';
 }

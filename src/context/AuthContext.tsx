@@ -34,12 +34,11 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   const [user, setUser] = useState<User | null>(null);
   const [profile, setProfile] = useState<UserProfile | null>(null);
   const [authReady, setAuthReady] = useState(false);
-  const [profileLoaded, setProfileLoaded] = useState(false);
+  const [loading, setLoading] = useState(true);
 
-  // Loading only finishes once BOTH the auth state has resolved AND the user's
-  // profile document has been read. (If we flagged loading false at auth time,
-  // a hard refresh would briefly see user set + profile null and bounce a
-  // signed-in user to /complete-profile.)
+  // Auth resolving alone does not finish loading: for a signed-in user we also
+  // wait for their profile document, otherwise a hard refresh briefly sees
+  // user set + profile null and ProtectedRoute bounces them to /complete-profile.
   useEffect(() => {
     const unsub = onAuthStateChanged(auth, (u) => {
       setUser(u);
@@ -51,18 +50,18 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   useEffect(() => {
     if (!user) {
       setProfile(null);
-      setProfileLoaded(true);
+      // Signed out (or auth not resolved yet): finished loading once auth settles.
+      setLoading(!authReady);
       return;
     }
-    setProfileLoaded(false);
+    // Signed in: wait for the profile snapshot before flagging loaded.
+    setLoading(true);
     const unsub = onSnapshot(doc(db, 'users', user.uid), (snap) => {
       setProfile(snap.exists() ? (snap.data() as UserProfile) : null);
-      setProfileLoaded(true);
+      setLoading(false);
     });
     return unsub;
-  }, [user]);
-
-  const loading = !authReady || !profileLoaded;
+  }, [user, authReady]);
 
   const createUser = async (opts) => {
     const { createUserWithEmailAndPassword } = await import('firebase/auth');

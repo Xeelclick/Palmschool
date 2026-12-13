@@ -20,6 +20,15 @@ export default function Login() {
   const [error, setError] = useState('');
   const [loading, setLoading] = useState(false);
 
+  const dashboardPath = (role?: string) =>
+    role === 'SUPER_ADMIN' ? '/admin'
+    : role === 'ASSISTANT' ? '/assistant'
+    : role === 'DIRECTOR' ? '/director'
+    : role === 'TEACHER' ? '/teacher'
+    : role === 'PARENT' ? '/parent'
+    : role === 'PARTNER' ? '/partner'
+    : '';
+
   const submit = async (e: React.FormEvent) => {
     e.preventDefault();
     setError('');
@@ -32,8 +41,12 @@ export default function Login() {
         navigate('/verify-email');
         return;
       }
-      // ProtectedRoute will decide where to go based on role/approval status.
-      navigate('/');
+      // Route immediately to the right destination for this account.
+      const snap = await getDoc(doc(db, 'users', cred.user.uid));
+      const p = snap.exists() ? (snap.data() as any) : null;
+      if (!p) { navigate('/complete-profile'); return; }
+      if (p.status !== 'APPROVED') { navigate('/pending-approval'); return; }
+      navigate(dashboardPath(p.role) || '/');
     } catch (err: any) {
       const code = err?.code || '';
       if (code === 'auth/user-not-found' || code === 'auth/wrong-password' || code === 'auth/invalid-credential') {
@@ -114,7 +127,10 @@ export default function Login() {
                 const uid = auth.currentUser?.uid;
                 if (uid) {
                   const snap = await getDoc(doc(db, 'users', uid));
-                  navigate(snap.exists() ? '/' : '/complete-profile');
+                  if (!snap.exists()) { navigate('/complete-profile'); return; }
+                  const p = snap.data() as any;
+                  if (p.status !== 'APPROVED') { navigate('/pending-approval'); return; }
+                  navigate(dashboardPath(p.role) || '/');
                 } else {
                   navigate('/');
                 }

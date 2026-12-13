@@ -26,8 +26,11 @@ export default function Home() {
   const navigate = useNavigate();
 
   useEffect(() => {
-    if (user && profile && profile.status === 'APPROVED') {
+    if (!user) return;
+    if (profile && profile.status === 'APPROVED') {
       navigate(dashboardPath, { replace: true });
+    } else if (profile) {
+      navigate('/pending-approval', { replace: true });
     }
   }, [user, profile]);
 

@@ -1,7 +1,7 @@
 import { useState } from 'react';
 import { useNavigate, Link } from 'react-router-dom';
-import { signInWithEmailAndPassword } from 'firebase/auth';
-import { doc, getDoc } from 'firebase/firestore';
+import { signInWithEmailAndPassword, signInWithPopup, signOut, linkWithCredential, GoogleAuthProvider } from 'firebase/auth';
+import { doc, getDoc, getDocs, query, where, collection } from 'firebase/firestore';
 import { auth, db } from '../firebase';
 import { useAuth } from '../context/AuthContext';
 import { useSiteBrand } from '../context/SiteBrandContext';
@@ -19,6 +19,10 @@ export default function Login() {
   const [password, setPassword] = useState('');
   const [error, setError] = useState('');
   const [loading, setLoading] = useState(false);
+  const [pendingLink, setPendingLink] = useState<{ email: string; googleCred: any } | null>(null);
+  const [linkPassword, setLinkPassword] = useState('');
+  const [linkBusy, setLinkBusy] = useState(false);
+  const googleProvider = new GoogleAuthProvider();
 
   const dashboardPath = (role?: string) =>
     role === 'SUPER_ADMIN' ? '/admin'
@@ -122,29 +126,90 @@ export default function Login() {
           <button
             type="button"
             onClick={async () => {
+              setError('');
               try {
-                await googleSignIn();
-                // New Google users have no profile yet — send them to choose their
-                // role and enter their school invite code. Returning users go
-                // straight to the app.
-                const uid = auth.currentUser?.uid;
-                if (uid) {
-                  const snap = await getDoc(doc(db, 'users', uid));
-                  if (!snap.exists()) { navigate('/complete-profile'); return; }
+                const result = await signInWithPopup(auth, googleProvider);
+                const gCred = GoogleAuthProvider.credentialFromResult(result);
+                const gUser = result.user;
+                const uid = gUser.uid;
+                // If this Google identity already has a profile, route normally.
+                const snap = await getDoc(doc(db, 'users', uid));
+                if (snap.exists()) {
                   const p = snap.data() as any;
                   if (p.status !== 'APPROVED') { navigate('/pending-approval'); return; }
                   navigate(dashboardPath(p.role) || '/');
-                } else {
-                  navigate('/');
+                  return;
                 }
+                // No profile for this Google uid. Check whether an existing account
+                // (e.g. a staff/admin account created by the super admin) already
+                // uses this email. If so, offer to LINK this Google identity to it
+                // so the user can sign in with Google too.
+                if (gUser.email) {
+                  const q = query(collection(db, 'users'), where('email', '==', gUser.email));
+                  const es = await getDocs(q);
+                  if (!es.empty) {
+                    setPendingLink({ email: gUser.email, googleCred: gCred });
+                    return;
+                  }
+                }
+                // Genuinely new email user.
+                navigate('/complete-profile');
               } catch (err: any) {
-                setError(err.message || 'Google sign-in failed.');
+                if (err?.code === 'auth/popup-closed-by-user') return;
+                setError(err?.message || 'Google sign-in failed.');
               }
             }}
             className="w-full bg-white border border-slate-300 hover:bg-slate-50 text-slate-700 font-bold py-3 rounded-xl text-sm transition"
           >
             Continue with Google
           </button>
+
+          {pendingLink && (
+            <div className="border border-amber-300 bg-amber-50 rounded-xl p-3 space-y-2 text-sm">
+              <p className="text-amber-800 font-semibold">📎 An account already exists for <span>{pendingLink.email}</span>.</p>
+              <p className="text-amber-700">Enter its password to link Google sign-in to it.</p>
+              <input type="password" value={linkPassword} disabled={linkBusy}
+                onChange={(e) => setLinkPassword(e.target.value)}
+                onKeyDown={(e) => { if (e.key === 'Enter') e.preventDefault(); }}
+                placeholder="Password"
+                className="w-full border border-amber-300 rounded-xl px-4 py-2 text-sm" />
+              <div className="flex gap-2">
+                <button type="button" disabled={linkBusy}
+                  onClick={async () => {
+                    setLinkBusy(true); setError('');
+                    try {
+                      if (!pendingLink) return;
+                      // Leave the brand-new Google account first.
+                      await signOut(auth);
+                      // Sign into the existing account, then attach the Google identity.
+                      const existingCred = await signInWithEmailAndPassword(auth, pendingLink.email, linkPassword);
+                      if (pendingLink.googleCred) {
+                        await linkWithCredential(existingCred.user, pendingLink.googleCred);
+                      }
+                      const email = pendingLink.email;
+                      setPendingLink(null); setLinkPassword('');
+                      const snap = await getDoc(doc(db, 'users', existingCred.user.uid));
+                      const p = snap.exists() ? (snap.data() as any) : null;
+                      if (!p) { navigate('/complete-profile'); return; }
+                      if (p.status !== 'APPROVED') { navigate('/pending-approval'); return; }
+                      navigate(dashboardPath(p.role) || '/');
+                    } catch (err: any) {
+                      if (err?.code === 'auth/wrong-password' || err?.code === 'auth/invalid-credential') {
+                        setError('Incorrect password for that account.');
+                      } else {
+                        setError(err?.message || 'Could not link Google account.');
+                      }
+                    } finally { setLinkBusy(false); }
+                  }}
+                  className="flex-1 bg-amber-500 hover:bg-amber-400 disabled:opacity-50 text-white font-bold py-2 rounded-lg text-sm transition">
+                  {linkBusy ? 'Linking…' : 'Link Google'}
+                </button>
+                <button type="button" disabled={linkBusy}
+                  onClick={async () => { setPendingLink(null); setLinkPassword(''); await signOut(auth).catch(() => {}); }}
+                  className="px-3 py-2 border border-slate-300 rounded-lg text-slate-600 text-sm">Cancel</button>
+              </div>
+            </div>
+          )}
 
           <p className="text-sm text-slate-500 text-center">
             No account? <Link className="text-gold font-semibold" to="/signup">Register</Link>

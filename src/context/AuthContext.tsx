@@ -79,7 +79,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       referredBy: opts.referredBy || '',
       referralCode: opts.referralCode || '',
       schoolId: opts.schoolId || '',
-      earnings: opts.role === 'PARTNER' ? { pending: 0, totalEarned: 0, paidOut: 0 } : undefined,
+      ...(opts.role === 'PARTNER' ? { earnings: { pending: 0, totalEarned: 0, paidOut: 0 } } : {}),
       createdAt: serverTimestamp(),
     });
   };
@@ -108,7 +108,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       schoolId: opts.schoolId || '',
       referredBy: opts.referredBy || '',
       referralCode: opts.role === 'PARTNER' ? 'PW-' + Math.random().toString(36).slice(2, 8).toUpperCase() : '',
-      earnings: opts.role === 'PARTNER' ? { pending: 0, totalEarned: 0, paidOut: 0 } : undefined,
+      ...(opts.role === 'PARTNER' ? { earnings: { pending: 0, totalEarned: 0, paidOut: 0 } } : {}),
       createdAt: serverTimestamp(),
     });
   };

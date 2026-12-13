@@ -51,7 +51,7 @@ export default function Login() {
       // Route immediately to the right destination for this account.
       const snap = await getDoc(doc(db, 'users', cred.user.uid));
       const p = snap.exists() ? (snap.data() as any) : null;
-      if (!p) { navigate('/complete-profile'); return; }
+      if (!p) { navigate('/signup'); return; }
       if (p.status !== 'APPROVED') { navigate('/pending-approval'); return; }
       navigate(dashboardPath(p.role) || '/');
     } catch (err: any) {
@@ -152,8 +152,10 @@ export default function Login() {
                     return;
                   }
                 }
-                // Genuinely new email user.
-                navigate('/complete-profile');
+                // Genuinely new email user. Route them to the registration form so
+                // they complete the standard form → verify → approval flow.
+                await signOut(auth);
+                navigate('/signup');
               } catch (err: any) {
                 if (err?.code === 'auth/popup-closed-by-user') return;
                 setError(err?.message || 'Google sign-in failed.');
@@ -190,7 +192,7 @@ export default function Login() {
                       setPendingLink(null); setLinkPassword('');
                       const snap = await getDoc(doc(db, 'users', existingCred.user.uid));
                       const p = snap.exists() ? (snap.data() as any) : null;
-                      if (!p) { navigate('/complete-profile'); return; }
+                      if (!p) { navigate('/signup'); return; }
                       if (p.status !== 'APPROVED') { navigate('/pending-approval'); return; }
                       navigate(dashboardPath(p.role) || '/');
                     } catch (err: any) {

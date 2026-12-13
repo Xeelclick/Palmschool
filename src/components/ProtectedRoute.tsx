@@ -1,6 +1,5 @@
 import { ReactNode, useEffect, useState } from 'react';
-import { Navigate, useLocation } from 'react-router-dom';
-import { doc, getDoc } from 'firebase/firestore';
+import { Navigate, useLocation } from 'react-router-dom';import { doc, getDoc } from 'firebase/firestore';
 import { db } from '../firebase';
 import { useAuth } from '../context/AuthContext';
 import { Role } from '../types';
@@ -79,8 +78,9 @@ export default function ProtectedRoute({ roles, children }: Props) {
   }
 
   if (user && !profile) {
-    // Signed in but hasn't completed their profile (e.g. Google sign-in).
-    return <Navigate to="/complete-profile" replace />;
+    // Signed in but hasn't completed registration (e.g. an edge case). Send
+    // them to login so they choose the proper form-based sign-up flow.
+    return <Navigate to="/login" replace />;
   }
 
   if (profile.status !== 'APPROVED') {

@@ -37,7 +37,7 @@ export default function ParentJoin() {
   const [busy, setBusy] = useState(false);
 
   // Wait for the new profile to load before navigating (avoids the
-  // /complete-profile bounce in ProtectedRoute).
+  // (a signed-in user without a profile is sent to login by ProtectedRoute).
   useEffect(() => {
     if (justCreated && profile) navigate('/parent');
   }, [justCreated, profile, navigate]);

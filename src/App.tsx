@@ -6,7 +6,6 @@ import Login from './pages/Login';
 import ForgotPassword from './pages/ForgotPassword';
 import VerifyEmail from './pages/VerifyEmail';
 import PendingApproval from './pages/PendingApproval';
-import CompleteProfile from './pages/CompleteProfile';
 import SetPassword from './pages/SetPassword';
 import JoinStaff from './pages/JoinStaff';
 import ParentJoin from './pages/ParentJoin';
@@ -34,7 +33,6 @@ export default function App() {
       <Route path="/forgot-password" element={<ForgotPassword />} />
       <Route path="/verify-email" element={<VerifyEmail />} />
       <Route path="/pending-approval" element={<PendingApproval />} />
-      <Route path="/complete-profile" element={<CompleteProfile />} />
       <Route path="/set-password" element={<SetPassword />} />
       <Route path="/join" element={<JoinStaff />} />
       <Route path="/parent/join" element={<ParentJoin />} />

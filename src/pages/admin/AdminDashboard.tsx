@@ -397,13 +397,18 @@ export default function AdminDashboard() {
     setProfMsg(null);
     setProfBusy(true);
     try {
-      await setDoc(doc(db, 'users', user.uid), {
-        name: prof.name || profile?.name || '',
-        title: prof.title,
-        courseOfStudy: prof.courseOfStudy,
-        bio: prof.bio,
-        profilePicture: profPic,
-      }, { merge: true });
+      await setDoc(doc(db, 'users', user.uid), (() => {
+        const data: any = {
+          name: prof.name || profile?.name || '',
+          title: prof.title,
+          courseOfStudy: prof.courseOfStudy,
+          bio: prof.bio,
+          profilePicture: profPic,
+        };
+        // Strip undefined fields so Firestore never rejects the write.
+        for (const k of Object.keys(data)) { if (data[k] === undefined) delete data[k]; }
+        return data;
+      })(), { merge: true });
       setProfMsg({ ok: true, text: 'Profile updated.' });
     } catch {
       setProfMsg({ ok: false, text: 'Could not save profile.' });

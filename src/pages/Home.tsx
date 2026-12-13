@@ -38,6 +38,9 @@ export default function Home() {
     : profile?.role === 'ASSISTANT' ? '/assistant'
     : profile?.role === 'DIRECTOR' ? '/director'
     : profile?.role === 'TEACHER' ? '/teacher'
+    : profile?.role === 'ADMIN_OFFICER' ? '/admin-officer'
+    : profile?.role === 'EXAM_OFFICER' ? '/exam-officer'
+    : profile?.role === 'FORM_MASTER' ? '/form-master'
     : profile?.role === 'PARENT' ? '/parent'
     : '/partner';
 

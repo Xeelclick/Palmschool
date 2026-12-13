@@ -14,6 +14,9 @@ import ParentDashboard from './pages/parent/ParentDashboard';
 import AdminDashboard from './pages/admin/AdminDashboard';
 import FeatureShowcase from './pages/admin/FeatureShowcase';
 import AssistantDashboard from './pages/admin/AssistantDashboard';
+import AdminOfficerDashboard from './pages/adminofficer/AdminOfficerDashboard';
+import ExamOfficerDashboard from './pages/examofficer/ExamOfficerDashboard';
+import FormMasterDashboard from './pages/formmaster/FormMasterDashboard';
 import DirectorDashboard from './pages/director/DirectorDashboard';
 import TeacherDashboard from './pages/teacher/TeacherDashboard';
 import PartnerDashboard from './pages/partner/PartnerDashboard';
@@ -41,6 +44,9 @@ export default function App() {
       <Route path="/assistant" element={<ProtectedRoute roles={['ASSISTANT', 'SUPER_ADMIN']}><AssistantDashboard /></ProtectedRoute>} />
       <Route path="/director" element={<ProtectedRoute roles={['DIRECTOR']}><DirectorDashboard /></ProtectedRoute>} />
       <Route path="/teacher" element={<ProtectedRoute roles={['TEACHER']}><TeacherDashboard /></ProtectedRoute>} />
+      <Route path="/admin-officer" element={<ProtectedRoute roles={['ADMIN_OFFICER']}><AdminOfficerDashboard /></ProtectedRoute>} />
+      <Route path="/exam-officer" element={<ProtectedRoute roles={['EXAM_OFFICER']}><ExamOfficerDashboard /></ProtectedRoute>} />
+      <Route path="/form-master" element={<ProtectedRoute roles={['FORM_MASTER']}><FormMasterDashboard /></ProtectedRoute>} />
       <Route path="/partner" element={<ProtectedRoute roles={['PARTNER']}><PartnerDashboard /></ProtectedRoute>} />
       <Route path="/parent" element={<ProtectedRoute roles={['PARENT']}><ParentDashboard /></ProtectedRoute>} />
     </Routes>

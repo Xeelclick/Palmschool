@@ -25,6 +25,9 @@ export default function Login() {
     : role === 'ASSISTANT' ? '/assistant'
     : role === 'DIRECTOR' ? '/director'
     : role === 'TEACHER' ? '/teacher'
+    : role === 'ADMIN_OFFICER' ? '/admin-officer'
+    : role === 'EXAM_OFFICER' ? '/exam-officer'
+    : role === 'FORM_MASTER' ? '/form-master'
     : role === 'PARENT' ? '/parent'
     : role === 'PARTNER' ? '/partner'
     : '';

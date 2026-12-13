@@ -12,6 +12,9 @@ export interface ReportSchool {
   name: string;
   motto?: string;
   address?: string;
+  country?: string;
+  state?: string;
+  lga?: string;
   logoUrl?: string; // base64 data URL
 }
 
@@ -69,14 +72,24 @@ function drawStudentPage(pdf: jsPDF, o: { school: ReportSchool; student: ReportS
 
   pdf.setFontSize(18);
   pdf.text(school.name || 'School', pageW / 2, 26, { align: 'center' });
+  let location = '';
+  if (school.state) location = school.state;
+  if (school.lga) location = location ? `${school.lga}, ${location}` : school.lga;
+  if (school.country) location = location ? `${location}, ${school.country}` : school.country;
+  if (location) {
+    pdf.setFontSize(9);
+    pdf.setTextColor(100, 100, 100);
+    pdf.text(location, pageW / 2, 32, { align: 'center' });
+    pdf.setTextColor(0, 0, 0);
+  }
   if (school.motto) {
     pdf.setFontSize(9);
     pdf.setTextColor(120, 120, 120);
-    pdf.text(school.motto, pageW / 2, 32, { align: 'center' });
+    pdf.text(school.motto, pageW / 2, location ? 38 : 32, { align: 'center' });
     pdf.setTextColor(0, 0, 0);
   }
   pdf.setFontSize(11);
-  pdf.text('REPORT SHEET', pageW / 2, 42, { align: 'center' });
+  pdf.text('REPORT SHEET', pageW / 2, location || school.motto ? 48 : 42, { align: 'center' });
 
   pdf.setFontSize(12);
   pdf.text(`Student: ${student.fullName}`, 14, 54);

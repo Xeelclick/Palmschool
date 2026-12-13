@@ -1,0 +1,60 @@
+// African countries — with West African nations listed first, then the rest.
+// Used for school profile selection so the platform works across West Africa
+// and the wider continent.
+export const AFRICAN_COUNTRIES = [
+  'Nigeria',
+  'Ghana',
+  'Cameroon',
+  'Senegal',
+  'Côte d’Ivoire',
+  'Benin',
+  'Togo',
+  'Niger',
+  'Burkina Faso',
+  'Mali',
+  'Guinea',
+  'Sierra Leone',
+  'Liberia',
+  'Gambia',
+  'Guinea-Bissau',
+  'Mauritania',
+  'Kenya',
+  'Uganda',
+  'Tanzania',
+  'Rwanda',
+  'Ethiopia',
+  'South Africa',
+  'Egypt',
+  'Morocco',
+  'Algeria',
+  'Tunisia',
+  'Zambia',
+  'Zimbabwe',
+  'Botswana',
+  'Mozambique',
+  'Namibia',
+  'Malawi',
+  'DR Congo',
+  'Congo',
+  'Gabon',
+  'Equatorial Guinea',
+  'Angola',
+  'Madagascar',
+  'Mauritius',
+  'Seychelles',
+  'Sudan',
+  'South Sudan',
+  'Chad',
+  'Central African Republic',
+  'Somalia',
+  'Libya',
+];
+
+// The list above intentionally starts with West African nations. We export a
+// handy flag/lookup too.
+export const isWestAfrican = (country?: string) =>
+  Boolean(country) && [
+    'Nigeria', 'Ghana', 'Cameroon', 'Senegal', 'Côte d’Ivoire', 'Benin',
+    'Togo', 'Niger', 'Burkina Faso', 'Mali', 'Guinea', 'Sierra Leone',
+    'Liberia', 'Gambia', 'Guinea-Bissau', 'Mauritania',
+  ].includes(country!);

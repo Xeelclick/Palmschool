@@ -73,7 +73,7 @@ export default function ExamOfficerDashboard() {
         scores: r.list.map((s) => ({ subject: s.subject, ca1: s.ca1, ca2: s.ca2, exam: s.exam, total: (s.ca1 || 0) + (s.ca2 || 0) + (s.exam || 0) })),
       }));
       if (!entries.length) throw new Error('No scores recorded for this class yet.');
-      const pdf = buildBulkReportPdf({ school: { name: school.name, motto: school.motto, address: school.address, logoUrl: school.logoUrl }, entries });
+      const pdf = buildBulkReportPdf({ school: { name: school.name, motto: school.motto, address: school.address, country: school.country, state: school.state, lga: school.lga, logoUrl: school.logoUrl }, entries });
       const cls = classes.find((c) => c.id === selectedClass)?.name || selectedClass;
       pdf.save(`${school.name.replace(/\s+/g, '_')}_${cls}_report_cards.pdf`);
       setMsg(`Downloaded ${entries.length} report card(s).`);

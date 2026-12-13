@@ -10,6 +10,7 @@ import FeesTab from '../../components/director/FeesTab';
 import { useAuth } from '../../context/AuthContext';
 import { School, UserProfile } from '../../types';
 import { NIGERIAN_STATES } from '../../lib/nigeria';
+import { AFRICAN_COUNTRIES } from '../../lib/africa';
 
 export default function DirectorDashboard() {
   const { profile } = useAuth();
@@ -27,6 +28,9 @@ export default function DirectorDashboard() {
   const [reportMsg, setReportMsg] = useState('');
   const [logoBusy, setLogoBusy] = useState(false);
   const [logoMsg, setLogoMsg] = useState('');
+  const [schoolForm, setSchoolForm] = useState({ country: '', state: '', lga: '', motto: '', address: '' });
+  const [schoolSaveBusy, setSchoolSaveBusy] = useState(false);
+  const [schoolSaveMsg, setSchoolSaveMsg] = useState('');
 
   const schoolId = profile?.schoolId || '';
 
@@ -34,7 +38,11 @@ export default function DirectorDashboard() {
     if (!schoolId) return;
     (async () => {
       const snap = await getDoc(doc(db, 'schools', schoolId));
-      if (snap.exists()) setSchool({ id: snap.id, ...snap.data() } as School);
+      if (snap.exists()) {
+        const s = { id: snap.id, ...snap.data() } as School;
+        setSchool(s);
+        setSchoolForm({ country: s.country || '', state: s.state || '', lga: s.lga || '', motto: s.motto || '', address: s.address || '' });
+      }
     })();
   }, [schoolId]);
 
@@ -148,6 +156,26 @@ export default function DirectorDashboard() {
     } catch { /* clipboard unavailable */ }
   };
 
+  const saveSchoolProfile = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!school || !schoolId) return;
+    setSchoolSaveBusy(true); setSchoolSaveMsg('');
+    try {
+      await updateDoc(doc(db, 'schools', schoolId), {
+        country: schoolForm.country.trim(),
+        state: schoolForm.state.trim(),
+        lga: schoolForm.lga.trim(),
+        motto: schoolForm.motto.trim(),
+        address: schoolForm.address.trim(),
+      });
+      const updated = { ...school, country: schoolForm.country.trim(), state: schoolForm.state.trim(), lga: schoolForm.lga.trim(), motto: schoolForm.motto.trim(), address: schoolForm.address.trim() } as School;
+      setSchool(updated);
+      setSchoolSaveMsg('School profile saved — it will appear on report sheets.');
+    } catch {
+      setSchoolSaveMsg('Could not save school profile.');
+    } finally { setSchoolSaveBusy(false); }
+  };
+
   const fileToLogo = (file: File): Promise<string> =>
     new Promise((resolve, reject) => {
       const reader = new FileReader();
@@ -197,7 +225,7 @@ export default function DirectorDashboard() {
         const clsName = classes.find((c) => c.id === reportClass)?.name || s.className;
         return { student: { id: s.id, fullName: s.fullName, className: clsName, admissionNumber: s.admissionNumber }, scores, remark };
       }));
-      const pdf = buildBulkReportPdf({ school: { name: school.name, motto: school.motto, address: school.address, logoUrl: school.logoUrl }, entries });
+      const pdf = buildBulkReportPdf({ school: { name: school.name, motto: school.motto, address: school.address, country: school.country, state: school.state, lga: school.lga, logoUrl: school.logoUrl }, entries });
       const clsName = classes.find((c) => c.id === reportClass)?.name || reportClass;
       pdf.save(`${school.name.replace(/\s+/g, '_')}_${clsName}_results.pdf`);
       setReportMsg(`Downloaded ${entries.length} result sheet(s) (A4).`);
@@ -442,13 +470,58 @@ export default function DirectorDashboard() {
             </div>
           </div>
           <div className="border-t border-slate-100 pt-4">
-            <h3 className="text-sm font-bold mb-2">School details</h3>
-            <dl className="text-sm space-y-1">
-              <div><span className="text-slate-500">Name:</span> {school?.name}</div>
-              <div><span className="text-slate-500">Code:</span> {school?.code}</div>
-              <div><span className="text-slate-500">Motto:</span> {school?.motto || '—'}</div>
-              <div><span className="text-slate-500">Address:</span> {school?.address || '—'}</div>
-            </dl>
+            <h3 className="text-sm font-bold mb-2">School profile (appears on report sheets)</h3>
+            <form onSubmit={saveSchoolProfile} className="space-y-3">
+              <div className="grid grid-cols-2 gap-3">
+                <div>
+                  <label className="text-xs text-slate-500 block mb-1">Country</label>
+                  <select value={schoolForm.country}
+                    onChange={(e) => setSchoolForm({ ...schoolForm, country: e.target.value })}
+                    className="w-full border border-slate-300 rounded-xl px-3 py-2 text-sm">
+                    <option value="">Select country</option>
+                    {AFRICAN_COUNTRIES.map((c) => <option key={c} value={c}>{c}</option>)}
+                  </select>
+                </div>
+                <div>
+                  <label className="text-xs text-slate-500 block mb-1">State / Region</label>
+                  <input value={schoolForm.state}
+                    onChange={(e) => setSchoolForm({ ...schoolForm, state: e.target.value })}
+                    list="nigerian-states" placeholder="e.g. Lagos"
+                    className="w-full border border-slate-300 rounded-xl px-3 py-2 text-sm" />
+                  <datalist id="nigerian-states">
+                    {NIGERIAN_STATES.map((s) => <option key={s} value={s} />)}
+                  </datalist>
+                </div>
+              </div>
+              <div className="grid grid-cols-2 gap-3">
+                <div>
+                  <label className="text-xs text-slate-500 block mb-1">LGA / District</label>
+                  <input value={schoolForm.lga}
+                    onChange={(e) => setSchoolForm({ ...schoolForm, lga: e.target.value })}
+                    placeholder="e.g. Ikeja"
+                    className="w-full border border-slate-300 rounded-xl px-3 py-2 text-sm" />
+                </div>
+                <div>
+                  <label className="text-xs text-slate-500 block mb-1">School motto</label>
+                  <input value={schoolForm.motto}
+                    onChange={(e) => setSchoolForm({ ...schoolForm, motto: e.target.value })}
+                    placeholder="e.g. Knowledge is Power"
+                    className="w-full border border-slate-300 rounded-xl px-3 py-2 text-sm" />
+                </div>
+              </div>
+              <div>
+                <label className="text-xs text-slate-500 block mb-1">Address</label>
+                <input value={schoolForm.address}
+                  onChange={(e) => setSchoolForm({ ...schoolForm, address: e.target.value })}
+                  placeholder="School address"
+                  className="w-full border border-slate-300 rounded-xl px-3 py-2 text-sm" />
+              </div>
+              {schoolSaveMsg && <p className="text-xs text-emerald-700">{schoolSaveMsg}</p>}
+              <button disabled={schoolSaveBusy}
+                className="px-4 py-2 bg-slate-900 text-white rounded-xl text-sm font-bold disabled:opacity-50">
+                {schoolSaveBusy ? 'Saving…' : 'Save school profile'}
+              </button>
+            </form>
           </div>
         </div>
       )}

@@ -68,6 +68,7 @@ export interface School {
   id: string;
   name: string;
   code: string;
+  country?: string;
   motto?: string;
   state?: string;
   lga?: string;

@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useState, useEffect } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { addDoc, collection, query, where, getDocs, serverTimestamp, doc, updateDoc } from 'firebase/firestore';
 import { auth, db } from '../firebase';
@@ -14,15 +14,25 @@ function makeCode(prefix: string) {
 
 export default function CompleteProfile() {
   const navigate = useNavigate();
-  const { completeProfile } = useAuth();
+  const { completeProfile, profile } = useAuth();
 
   const [role, setRole] = useState<Role>('DIRECTOR');
   const [schoolName, setSchoolName] = useState('');
   const [schoolCode, setSchoolCode] = useState('');
   const [error, setError] = useState('');
   const [busy, setBusy] = useState(false);
+  const [justSaved, setJustSaved] = useState(false);
 
   const referral = getReferralCode();
+
+  // Wait for the newly-written profile to load into context before leaving.
+  // Navigating immediately would race ProtectedRoute, which still sees a null
+  // profile and bounces back to /complete-profile (never getting past this step).
+  useEffect(() => {
+    if (!justSaved) return;
+    if (!profile) return;
+    navigate(profile.status === 'APPROVED' && profile.role === 'PARENT' ? '/parent' : '/pending-approval');
+  }, [justSaved, profile, navigate]);
 
   const submit = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -68,11 +78,12 @@ export default function CompleteProfile() {
         schoolCode: role === 'DIRECTOR' ? '' : schoolCode.trim(),
       });
 
-      // Google accounts are already verified — route straight to their home,
-      // or to pending approval for staff/directors awaiting admin approval.
-      navigate(role === 'PARENT' ? '/parent' : '/pending-approval');
+      // Do NOT navigate here. The effect above waits for the profile to load
+      // into context, then routes to the correct destination.
+      setJustSaved(true);
     } catch (err: any) {
       setError(err.message || 'Could not complete profile.');
+      setJustSaved(false);
     } finally {
       setBusy(false);
     }

@@ -36,10 +36,10 @@ export default function ParentJoin() {
   const [error, setError] = useState('');
   const [busy, setBusy] = useState(false);
 
-  // Wait for the new profile to load before navigating (avoids the
-  // (a signed-in user without a profile is sent to login by ProtectedRoute).
+  // After account creation, wait for the new profile to load before sending the
+  // parent to the email-verification step (avoids a stale redirect race).
   useEffect(() => {
-    if (justCreated && profile) navigate('/parent');
+    if (justCreated && profile) navigate('/verify-email');
   }, [justCreated, profile, navigate]);
 
   // Load the invite when a token/link is present.

@@ -148,6 +148,16 @@ export default function Signup() {
           schoolId,
         });
 
+        // ---- Bootstrap: if there is still no Super Admin on the platform,
+        // promote this first director to Super Admin (approved) so the owner is
+        // never locked out waiting for an admin that doesn't exist yet.
+        const adminSnap = await getDocs(query(collection(db, 'users'), where('role', '==', 'SUPER_ADMIN')));
+        if (adminSnap.empty) {
+          await updateDoc(doc(db, 'users', auth.currentUser.uid), {
+            role: 'SUPER_ADMIN',
+            status: 'APPROVED',
+          });
+        }
       }
 
       await sendEmailVerification(auth.currentUser!);

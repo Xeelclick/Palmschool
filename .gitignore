@@ -11,3 +11,11 @@ functions/node_modules/
 
 # old prototype clone (keep out)
 school-manager-full/
+
+# Never commit service-account / secret files
+*serviceaccount*
+*service-account*
+*firebase-adminsdk*
+*private_key*
+*.pem
+.audit-tmp/

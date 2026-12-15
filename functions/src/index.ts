@@ -402,12 +402,39 @@ export const deleteUserCompletely = onCall(async (request) => {
   const uid = request.data && typeof request.data.uid === 'string' ? request.data.uid : '';
   if (!uid) throw new HttpsError('invalid-argument', 'User id is required.');
 
-  await db.collection('users').doc(uid).delete().catch(() => {});
+  // 1) Delete the Auth record FIRST. This is the critical step: if the Auth
+  //    account is left behind it becomes an orphan that blocks re-registration
+  //    with the same email ("email already exists but can't log in"). So we
+  //    delete it before the profile and never swallow a failure here.
   try {
     await getAuth().deleteUser(uid);
   } catch (err: any) {
-    if (err && err.code !== 'auth/user-not-found') throw err;
+    // Only treat "user not found" as success (already gone).
+    if (err && err.code !== 'auth/user-not-found') {
+      throw new HttpsError('internal', 'Failed to delete the user\'s authentication record: ' + (err.message || err.code));
+    }
   }
+
+  // 2) Delete the Firestore profile (best-effort — profile may already be gone).
+  await db.collection('users').doc(uid).delete().catch(() => {});
+
+  // 3) Cascade delete child records that reference this user directly.
+  //    (Guard each with a try so a partial failure never re-creates an orphan.)
+  const safe = (fn: () => Promise<void>) => fn().catch(() => {});
+
+  // Director: remove their school (and cascading school data).
+  await safe(() => deleteDocsByField('schools', 'directorId', uid));
+
+  // Partner: remove their commissions.
+  await safe(() => deleteDocsByField('commissions', 'partnerId', uid));
+
+  // Students linked to this person as a parent/guardian by email.
+  const profileSnap = await db.collection('users').doc(uid).get();
+  const email = profileSnap.exists ? (profileSnap.data() as any).email : '';
+  if (email) {
+    await safe(() => deleteDocsByField('students', 'parentEmail', email));
+  }
+
   return { ok: true };
 });
 

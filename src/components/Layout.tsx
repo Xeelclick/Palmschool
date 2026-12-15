@@ -7,6 +7,7 @@ import { useAuth } from '../context/AuthContext';
 import { useTheme } from '../context/ThemeContext';
 import { useSiteBrand } from '../context/SiteBrandContext';
 import { School } from '../types';
+import BackLogoutGuard from './BackLogoutGuard';
 import appLogo from '../assets/website-logo.jpg';
 import {
   LayoutDashboard, ClipboardCheck, Handshake, Building2, UserCog, User,
@@ -191,6 +192,7 @@ export default function Layout({ children }: { children: ReactNode }) {
       </aside>
 
       <main className="flex-1 p-4 sm:p-8">{children}</main>
+      <BackLogoutGuard />
     </div>
   );
 }

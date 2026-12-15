@@ -3,6 +3,8 @@ name: Deploy to Firebase
 on:
   push:
     branches: [main]
+  # Optional: allow manual re-deploy from the Actions tab.
+  workflow_dispatch:
 
 jobs:
   deploy:
@@ -15,15 +17,25 @@ jobs:
         uses: actions/setup-node@v4
         with:
           node-version: 22
+          cache: npm
 
       - name: Install frontend dependencies
-        run: npm install
+        run: npm ci
 
       - name: Build frontend
         run: npm run build
 
       - name: Install functions dependencies
-        run: cd functions && npm install
+        run: cd functions && npm ci
+
+      - name: Ensure required secrets are present
+        env:
+          FIREBASE_CLI: ${{ secrets.FIREBASE_CLI }}
+        run: |
+          if [ -z "$FIREBASE_CLI" ]; then
+            echo "::error::Missing 'FIREBASE_CLI' secret. Add it in repo Settings → Secrets → Actions (run 'firebase login:ci' to get it)."
+            exit 1
+          fi
 
       - name: Inject Resend API key into functions env
         run: |

@@ -80,6 +80,28 @@ This runs all three at once:
 
 ---
 
+## Auto-deploy from GitHub (recommended)
+
+The repo ships with `.github/workflows/deploy.yml`, which automatically builds and
+ deploys to Firebase on **every push to `main`**. No manual deploy needed.
+
+### One-time setup: add GitHub secrets
+1. In your GitHub repo: **Settings → Secrets and variables → Actions → New repository secret**.
+2. **FIREBASE_CLI**: run `firebase login:ci` on your machine, copy the printed token, and paste it here. This authorizes the workflow to deploy.
+3. **RESEND_API_KEY**: paste your Resend API key (from https://resend.com/api-keys).
+
+### After setup
+Just push to `main` — the workflow runs automatically:
+- Builds the frontend
+- Runs the Cloud Functions build
+- Deploys hosting + functions + Firestore rules
+
+Watch progress under the **Actions** tab in your repo. A green ✅ means your site is live.
+
+> Tip: You can also trigger a manual re-deploy from the Actions tab (Workflow dispatch).
+
+---
+
 ## Useful commands
 
 | Goal | Command |

@@ -17,6 +17,7 @@
     "firebase-functions": "^6.3.2"
   },
   "devDependencies": {
+    "@types/ms": "^2.1.0",
     "typescript": "~5.8.2"
   },
   "private": true

@@ -602,3 +602,147 @@ export const removePartner = onCall(async (request) => {
 
   return { ok: true };
 });
+
+/* ---------------------------------------------------------------- */
+/* 10. Super Admin merges duplicate schools (callable)               */
+/*     Groups schools by (normalized name + director email) and      */
+/*     keeps one canonical school: migrating child data + users and  */
+/*     deleting the duplicate school documents.                      */
+/* ---------------------------------------------------------------- */
+async function moveDocsByField(collection: string, field: string, from: string, to: string) {
+  const snap = await db.collection(collection).where(field, '==', from).get();
+  if (snap.empty) return 0;
+  let count = 0;
+  for (const d of snap.docs) {
+    await d.ref.update({ [field]: to });
+    count++;
+  }
+  return count;
+}
+
+export const adminDedupeSchools = onCall(async (request) => {
+  superAdminCheck(request.auth?.uid);
+  if (!(await isSuperAdmin(request.auth!.uid!))) {
+    throw new HttpsError('permission-denied', 'Only a Super Admin can merge duplicate schools.');
+  }
+
+  // Child collections that carry a schoolId field and should be re-pointed
+  // at the kept school when a duplicate is merged.
+  const MODIFIABLE = ['students', 'classes', 'subjects', 'feeRecords', 'paymentEvidences', 'subscriptions', 'parentInvites'];
+
+  const snap = await db.collection('schools').get();
+  interface SchoolRecord {
+    id: string;
+    name?: string;
+    directorEmail?: string;
+    status?: string;
+    createdAt?: unknown;
+    [key: string]: unknown;
+  }
+  const schools: SchoolRecord[] = snap.docs.map((d) => ({ id: d.id, ...d.data() }));
+
+  // Group by normalized name + director email.
+  const groups: Record<string, SchoolRecord[]> = {};
+  for (const s of schools) {
+    const name = (s.name || '').toString().trim().toLowerCase();
+    const director = (s.directorEmail || '').toString().trim().toLowerCase();
+    const key = `${name}|${director}`;
+    if (!groups[key]) groups[key] = [];
+    groups[key].push(s);
+  }
+
+  const dupGroups = Object.values(groups).filter((g) => g.length > 1);
+  const report: { kept: string; merged: string[]; movedDocs: number }[] = [];
+
+  for (const group of dupGroups) {
+    // Prefer an APPROVED school; otherwise the earliest-created.
+    const sorted = [...group].sort((a, b) => {
+      const aAppr = a.status === 'APPROVED' ? 1 : 0;
+      const bAppr = b.status === 'APPROVED' ? 1 : 0;
+      if (aAppr !== bAppr) return bAppr - aAppr;
+      const toMs = (v: unknown) =>
+        v && typeof v === 'object' && 'toMillis' in v && typeof (v as { toMillis: unknown }).toMillis === 'function'
+          ? (v as { toMillis: () => number }).toMillis()
+          : Number(new Date(String(v ?? 0)));
+      const at = toMs(a.createdAt);
+      const bt = toMs(b.createdAt);
+      return at - bt;
+    });
+    const kept = sorted[0];
+    let movedDocs = 0;
+    for (const dup of sorted.slice(1)) {
+      for (const c of MODIFIABLE) {
+        movedDocs += await moveDocsByField(c, 'schoolId', dup.id, kept.id);
+      }
+      // Point any user accounts linked to this duplicate school at the kept one.
+      movedDocs += await moveDocsByField('users', 'schoolId', dup.id, kept.id);
+      // Remove the duplicate school document.
+      await db.collection('schools').doc(dup.id).delete();
+    }
+    report.push({ kept: kept.id, merged: sorted.slice(1).map((d) => d.id), movedDocs });
+  }
+
+  return {
+    ok: true,
+    groupsChecked: dupGroups.length,
+    schoolsRemoved: report.reduce((n, r) => n + r.merged.length, 0),
+    report,
+  };
+});
+
+/* ---------------------------------------------------------------- */
+/* 11. Super Admin platform audit (callable)                         */
+/*     Counts Firebase Auth accounts vs Firestore profiles and finds   */
+/*     the inconsistencies that break re-registration (orphans =     */
+/*     Auth with no profile; ghosts = profile with no Auth; also     */
+/*     duplicate schools). Used to diagnose “email already exists    */
+/*     but can’t log in.”                                            */
+/* ---------------------------------------------------------------- */
+export const adminPlatformAudit = onCall(async (request) => {
+  superAdminCheck(request.auth?.uid);
+  if (!(await isSuperAdmin(request.auth!.uid!))) {
+    throw new HttpsError('permission-denied', 'Only a Super Admin can run the audit.');
+  }
+
+  // 1) All Firebase Auth accounts (paginated).
+  const authUsers: { uid: string; email?: string }[] = [];
+  let page = await getAuth().listUsers(1000);
+  for (const u of page.users) authUsers.push({ uid: u.uid, email: u.email || undefined });
+  while (page.pageToken) {
+    page = await getAuth().listUsers(1000, page.pageToken);
+    for (const u of page.users) authUsers.push({ uid: u.uid, email: u.email || undefined });
+  }
+
+  // 2) All Firestore user profiles.
+  const profSnap = await db.collection('users').get();
+  interface ProfileRec { uid: string; role?: string; email?: string; [key: string]: unknown; }
+  const profiles: ProfileRec[] = profSnap.docs.map((d) => ({ uid: d.id, ...d.data() }));
+  const uidSet = new Set(authUsers.map((u) => u.uid));
+  const profSet = new Set(profiles.map((p) => p.uid));
+
+  const orphans = authUsers.filter((u) => !profSet.has(u.uid));
+  const ghosts = profiles.filter((p) => !uidSet.has(p.uid));
+
+  // Roles by Firestore profile.
+  const byRole: Record<string, number> = {};
+  for (const p of profiles) {
+    const r = (p.role as string) || 'unknown';
+    byRole[r] = (byRole[r] || 0) + 1;
+  }
+
+  // Emails that exist in BOTH Auth and a profile (these block re-registration).
+  const authEmailSet = new Set(authUsers.map((u) => u.email?.toLowerCase()).filter(Boolean));
+  const registeredEmails = profiles.filter((p) => authEmailSet.has(String((p.email || '')).toLowerCase())).length;
+
+  return {
+    ok: true,
+    authUserCount: authUsers.length,
+    profileCount: profiles.length,
+    profileByRole: byRole,
+    registeredEmails,
+    orphanAuthCount: orphans.length,
+    orphanAuthEmails: orphans.map((o) => o.email).filter(Boolean).slice(0, 200),
+    ghostProfileCount: ghosts.length,
+    ghostProfileEmails: ghosts.map((g) => g.email).filter(Boolean).slice(0, 200),
+  };
+});

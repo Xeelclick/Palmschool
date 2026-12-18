@@ -52,7 +52,7 @@ export const sendVerificationEmail = onCall(async (request) => {
   const name = user.displayName || email.split('@')[0];
 
   const verifyUrl = await getAuth().generateEmailVerificationLink(email, {
-    url: 'https://schoolmanager.app/pending-approval',
+    url: APP_URL + '/pending-approval',
     handleCodeInApp: true,
   });
 
@@ -85,7 +85,7 @@ export const sendWelcomeEmailOnApproval = onDocumentUpdated('users/{uid}', async
     shell(`<h2>Congratulations, ${name}!</h2>
       <p>Your account has been approved. You now have access to the School Manager dashboard.</p>
       <p>Role: <b>${after.role}</b> • School: <b>${after.schoolName || '—'}</b></p>
-      <a href="https://schoolmanager.app/login" style="display:inline-block;background:#22c55e;color:#fff;padding:12px 24px;border-radius:8px;text-decoration:none">Go to dashboard</a>`)
+      <a href="${APP_URL}/login" style="display:inline-block;background:#22c55e;color:#fff;padding:12px 24px;border-radius:8px;text-decoration:none">Go to dashboard</a>`)
   );
 });
 

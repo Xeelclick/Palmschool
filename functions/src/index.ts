@@ -462,6 +462,24 @@ async function deleteDocsByField(collection: string, field: string, value: strin
   await batch.commit();
 }
 
+// Delete the Firebase Auth records for a list of UIDs. This is the critical
+// step that prevents "email already exists but can't log in" orphans: when a
+// profile is removed but the Auth record is left behind, the email becomes
+// permanently unusable. We always delete Auth (tolerating user-not-found).
+async function deleteAuthUsers(uids: string[]) {
+  for (const uid of uids) {
+    try {
+      await getAuth().deleteUser(uid);
+    } catch (err: any) {
+      // Only "user not found" is acceptable (already gone). Any other failure
+      // should be surfaced so we never silently leave an orphan behind.
+      if (!(err && err.code === 'auth/user-not-found')) {
+        throw new HttpsError('internal', 'Failed to delete auth record for ' + uid + ': ' + (err?.message || err?.code));
+      }
+    }
+  }
+}
+
 async function deleteDocsInList(collection: string, field: string, list: string[]) {
   if (!list.length) return;
   // Chunk into groups of 10 (Firestore 'in' limit) and delete each matching doc.
@@ -507,7 +525,12 @@ export const deleteSchool = onCall(async (request) => {
   await deleteDocsInList('attendance', 'studentId', studentIds);
 
   // Remove every user account linked to this school (director, staff, teachers, parents).
+  // Delete both the Firestore profile AND the Firebase Auth record so the emails
+  // are not left as orphans that block re-registration.
+  const schoolUsersSnap = await db.collection('users').where('schoolId', '==', schoolId).get();
+  const schoolUserIds = schoolUsersSnap.docs.map((d) => d.id);
   await deleteDocsByField('users', 'schoolId', schoolId);
+  await deleteAuthUsers(schoolUserIds);
 
   // Finally delete the school document itself.
   await db.collection('schools').doc(schoolId).delete();
@@ -545,16 +568,23 @@ export const purgeAllTestData = onCall(async (request) => {
   }
 
   // Delete every user EXCEPT super admins (keeps the caller / fellow admins).
+  // Also delete their Firebase Auth records so no email is left as an orphan
+  // that blocks re-registration.
   const usersSnap = await db.collection('users').get();
   const batch = db.batch();
+  const deletedUserIds: string[] = [];
   let count = 0;
   for (const d of usersSnap.docs) {
     const role = d.data().role;
     if (role === 'SUPER_ADMIN') continue;
     batch.delete(d.ref);
+    deletedUserIds.push(d.id);
     count++;
   }
-  if (count > 0) await batch.commit();
+  if (count > 0) {
+    await batch.commit();
+    await deleteAuthUsers(deletedUserIds);
+  }
 
   return { ok: true, deletedSchools: schoolsSnap.size, deletedUsers: count };
 });
@@ -621,11 +651,10 @@ export const removePartner = onCall(async (request) => {
     await batch.commit();
   }
 
-  // Delete the partner's user record (and Firebase Auth account).
+  // Delete the partner's user record (and Firebase Auth account). Deleting the
+  // Auth record first guarantees no orphaned Auth account blocks re-registration.
+  await deleteAuthUsers([uid]);
   await db.collection('users').doc(uid).delete();
-  try {
-    await getAuth().deleteUser(uid);
-  } catch {}
 
   return { ok: true };
 });

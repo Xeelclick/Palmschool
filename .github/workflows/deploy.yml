@@ -20,13 +20,17 @@ jobs:
           cache: npm
 
       - name: Install frontend dependencies
-        run: npm ci
+        # Use npm install (not npm ci): the committed lockfile was generated on
+        # an ARM host and lacks the x64 platform packages GitHub runners need.
+        # npm install fetches the missing platform-specific packages for the
+        # current architecture, so the build works on any runner.
+        run: npm install
 
       - name: Build frontend
         run: npm run build
 
       - name: Install functions dependencies
-        run: cd functions && npm ci
+        run: cd functions && npm install
 
       - name: Ensure required secrets are present
         env:
